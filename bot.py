@@ -19,7 +19,7 @@ DASHBOARD_HTML = """
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Safi_bluetick • Anti-Nuke Sentinel</title>
+    <title>Safi Guard • Safi_bluetick</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
         body {
@@ -32,7 +32,6 @@ DASHBOARD_HTML = """
             overflow: hidden;
             position: relative;
         }
-        /* Animated Cyber Grid */
         .grid-bg {
             position: fixed;
             inset: -100%;
@@ -49,7 +48,6 @@ DASHBOARD_HTML = """
             0% { transform: translate(0, 0) rotate(0deg); }
             100% { transform: translate(-45px, -45px) rotate(1deg); }
         }
-        /* Ambient Glow Orbs */
         .orb {
             position: fixed;
             border-radius: 50%;
@@ -64,7 +62,6 @@ DASHBOARD_HTML = """
             0% { transform: translateY(0px) scale(1); }
             100% { transform: translateY(-25px) scale(1.08); }
         }
-        /* Glass Card */
         .card {
             position: relative;
             z-index: 2;
@@ -111,11 +108,7 @@ DASHBOARD_HTML = """
             0% { background-position: 0% center; }
             100% { background-position: 300% center; }
         }
-        .subtitle {
-            margin-top: 0.4rem;
-            font-size: 0.9rem;
-            color: #94a3b8;
-        }
+        .subtitle { margin-top: 0.4rem; font-size: 0.9rem; color: #94a3b8; }
         .badge {
             display: inline-flex;
             align-items: center;
@@ -180,7 +173,7 @@ DASHBOARD_HTML = """
 
     <div class="card">
         <div class="shield-wrap"><span class="shield-icon">🛡️</span></div>
-        <h1>SENTINEL GUARD v2.0</h1>
+        <h1>SAFI GUARD</h1>
         <p class="subtitle">24/7 Automated Anti-Nuke &amp; Moderation Shield</p>
         <div class="badge"><span class="dot"></span> ONLINE &amp; MONITORING</div>
 
@@ -226,7 +219,7 @@ def home():
 
 def run_web():
     port = int(os.getenv("PORT", 8080))
-    app.run(host='0.0.0.0', port=port)
+    app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False)
 
 def keep_alive():
     t = Thread(target=run_web, daemon=True)
@@ -242,21 +235,19 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)
 
-# Security Settings
-BAN_LIMIT = 3          # 3 bans or kicks triggers auto-ban
-TIME_WINDOW = 60       # Within 60 seconds
-SPAM_LIMIT = 6         # 6 messages in 6 seconds = warning
+BAN_LIMIT = 3
+TIME_WINDOW = 60
+SPAM_LIMIT = 6
 SPAM_WINDOW = 6
 
-# Log Channel ID: Render Env Var LOG_CHANNEL_ID se le sakta hai ya yahan directly daalo
-env_log_id = os.getenv("LOG_CHANNEL_ID", "0")
+env_log_id = os.getenv("LOG_CHANNEL_ID", "0").strip()
 LOG_CHANNEL_ID = int(env_log_id) if env_log_id.isdigit() else 0
 
 nuke_tracker = defaultdict(list)
 spam_tracker = defaultdict(list)
 
 PRESENCES = [
-    discord.Activity(type=discord.ActivityType.watching, name="🛡️ Server Security | 24/7"),
+    discord.Activity(type=discord.ActivityType.watching, name="🛡️ Safi Guard | 24/7"),
     discord.Activity(type=discord.ActivityType.listening, name="⚡ 3 Ban/Kick = Auto-Ban"),
     discord.Activity(type=discord.ActivityType.playing, name="💻 Made by Safi_bluetick"),
 ]
@@ -269,7 +260,7 @@ async def cycle_presence():
 @bot.event
 async def on_ready():
     print("==============================================")
-    print("   🛡️ SENTINEL GUARD v2.0 IS NOW ONLINE")
+    print("   🛡️ SAFI GUARD IS NOW ONLINE")
     print(f"   🤖 Bot Account : {bot.user}")
     print("   ⚡ Developer   : Safi_bluetick")
     print("==============================================")
@@ -287,7 +278,7 @@ async def log_event(guild, title, desc, color=0x22d3ee):
             color=color,
             timestamp=datetime.datetime.now(datetime.timezone.utc)
         )
-        embed.set_footer(text="⚡ Sentinel Guard • Developed by Safi_bluetick")
+        embed.set_footer(text="⚡ Safi Guard • Developed by Safi_bluetick")
         await ch.send(embed=embed)
 
 # ==========================================================
@@ -320,8 +311,8 @@ async def process_nuke_action(guild, actor, action_type):
             await log_event(
                 guild,
                 "⚠️ ANTI-NUKE PERMISSION ALERT",
-                f"{actor.mention} crossed `{BAN_LIMIT}` {action_type}s, but I lack role hierarchy to ban them.\n"
-                f"**Fix:** Move **Sentinel Guard** role above moderator roles.",
+                f"{actor.mention} crossed `{BAN_LIMIT}` {action_type}s, but I lack role hierarchy to ban them!\n"
+                f"**Fix:** Move **Safi Guard** role above moderator roles.",
                 color=0xf59e0b
             )
 
@@ -349,7 +340,6 @@ async def on_message(message):
     if message.author.bot or not message.guild:
         return
 
-    # Basic spam check (ignored for admins)
     if not message.author.guild_permissions.administrator:
         now = time.time()
         uid = message.author.id
@@ -360,7 +350,7 @@ async def on_message(message):
             spam_tracker[uid].clear()
             try:
                 await message.delete()
-                warn = await message.channel.send(
+                await message.channel.send(
                     f"⚠️ {message.author.mention}, slow down! Spamming is not allowed.",
                     delete_after=5
                 )
@@ -379,7 +369,7 @@ async def about(ctx):
     minutes, seconds = divmod(rem, 60)
 
     embed = discord.Embed(
-        title="🛡️ Sentinel Guard v2.0 • Security Overview",
+        title="🛡️ Safi Guard • Security Overview",
         description="Automated anti-nuke, anti-spam, and emergency channel control system.",
         color=0x22d3ee,
         timestamp=datetime.datetime.now(datetime.timezone.utc)
@@ -414,9 +404,13 @@ async def unlock(ctx):
 #   5. STARTUP
 # ==========================================================
 if __name__ == "__main__":
+    print("🌐 Starting Keep-Alive Web Server...")
     keep_alive()
-    token = os.getenv("DISCORD_TOKEN")
+    time.sleep(2)
+
+    token = os.getenv("DISCORD_TOKEN", "").strip()
     if not token:
         print("❌ ERROR: DISCORD_TOKEN environment variable missing!")
     else:
+        print("🤖 Connecting Safi Guard to Discord...")
         bot.run(token)
