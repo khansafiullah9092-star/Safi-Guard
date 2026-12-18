@@ -4,9 +4,12 @@ from collections import defaultdict
 import time
 import os
 import re
+import json
+import random
+import requests
+import datetime
 from flask import Flask
 from threading import Thread
-import datetime
 
 # ==========================================================
 #   1. ANIMATED 24/7 KEEP-ALIVE WEB DASHBOARD
@@ -20,97 +23,116 @@ DASHBOARD_HTML = """
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Safi Guard • Safi_bluetick</title>
+    <title>Safi Guard • AI Shield &amp; Hub</title>
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; }
         body {
             min-height: 100vh;
-            background: radial-gradient(circle at 20% 20%, #1e1b4b 0%, #090d16 55%, #020617 100%);
-            color: #e2e8f0;
+            background: radial-gradient(circle at 15% 15%, #172554 0%, #090d16 48%, #020617 100%);
+            color: #f1f5f9;
             display: flex;
             align-items: center;
             justify-content: center;
             overflow: hidden;
             position: relative;
         }
-        .grid-bg {
+        .cyber-grid {
             position: fixed;
             inset: -100%;
             width: 300%;
             height: 300%;
             background-image:
-                linear-gradient(rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+                linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px),
                 linear-gradient(90deg, rgba(168, 85, 247, 0.06) 1px, transparent 1px);
-            background-size: 45px 45px;
-            animation: drift 24s linear infinite;
+            background-size: 48px 48px;
+            animation: gridMove 26s linear infinite;
             z-index: 0;
         }
-        @keyframes drift {
-            0% { transform: translate(0, 0) rotate(0deg); }
-            100% { transform: translate(-45px, -45px) rotate(1deg); }
+        @keyframes gridMove {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(-48px, -48px); }
         }
-        .orb {
+        .glow-orb {
             position: fixed;
             border-radius: 50%;
-            filter: blur(90px);
+            filter: blur(100px);
             opacity: 0.35;
             z-index: 0;
-            animation: orbFloat 9s ease-in-out infinite alternate;
+            animation: floatOrb 8s ease-in-out infinite alternate;
         }
-        .orb-1 { width: 280px; height: 280px; background: #22d3ee; top: 8%; left: 12%; }
-        .orb-2 { width: 320px; height: 320px; background: #a855f7; bottom: 10%; right: 12%; animation-delay: 2s; }
-        @keyframes orbFloat {
-            0% { transform: translateY(0px) scale(1); }
-            100% { transform: translateY(-25px) scale(1.08); }
+        .orb-cyan { width: 300px; height: 300px; background: #06b6d4; top: 6%; left: 10%; }
+        .orb-violet { width: 340px; height: 340px; background: #9333ea; bottom: 8%; right: 10%; animation-delay: 2.5s; }
+        @keyframes floatOrb {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(18px, -24px) scale(1.08); }
         }
-        .card {
+        .panel {
             position: relative;
             z-index: 2;
             width: 92%;
-            max-width: 520px;
-            padding: 2.5rem 2rem;
-            border-radius: 24px;
-            background: rgba(15, 23, 42, 0.65);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            border: 1px solid rgba(34, 211, 238, 0.28);
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 35px rgba(34, 211, 238, 0.14);
+            max-width: 540px;
+            padding: 2.4rem 2rem;
+            border-radius: 26px;
+            background: rgba(15, 23, 42, 0.62);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
             text-align: center;
+            overflow: hidden;
         }
-        .shield-wrap {
-            width: 84px;
-            height: 84px;
-            margin: 0 auto 1rem;
-            border-radius: 50%;
+        .panel::before {
+            content: "";
+            position: absolute;
+            top: -120%;
+            left: -40%;
+            width: 180%;
+            height: 80px;
+            background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.14), rgba(192, 132, 252, 0.14), transparent);
+            transform: rotate(-12deg);
+            animation: scanline 6.5s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes scanline {
+            0% { top: -35%; opacity: 0; }
+            30% { opacity: 1; }
+            70% { opacity: 1; }
+            100% { top: 130%; opacity: 0; }
+        }
+        .emblem {
+            width: 82px;
+            height: 82px;
+            margin: 0 auto 1.1rem;
+            border-radius: 22px;
             display: flex;
             align-items: center;
             justify-content: center;
-            background: rgba(34, 211, 238, 0.1);
-            border: 1px solid rgba(34, 211, 238, 0.4);
-            box-shadow: 0 0 25px rgba(34, 211, 238, 0.35);
-            animation: pulseShield 2.6s infinite;
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.16), rgba(168, 85, 247, 0.16));
+            border: 1px solid rgba(34, 211, 238, 0.45);
+            box-shadow: 0 0 30px rgba(34, 211, 238, 0.28);
+            animation: emblemPulse 3s ease-in-out infinite;
         }
-        .shield-icon { font-size: 2.6rem; }
-        @keyframes pulseShield {
-            0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(34, 211, 238, 0.3); }
-            50% { transform: scale(1.06); box-shadow: 0 0 38px rgba(168, 85, 247, 0.55); }
+        .emblem span { font-size: 2.5rem; }
+        @keyframes emblemPulse {
+            0%, 100% { transform: translateY(0) scale(1); box-shadow: 0 0 24px rgba(34, 211, 238, 0.25); }
+            50% { transform: translateY(-4px) scale(1.04); box-shadow: 0 0 40px rgba(168, 85, 247, 0.45); }
         }
-        h1 {
-            font-size: 1.8rem;
+        .title {
+            font-size: 1.9rem;
             font-weight: 800;
-            letter-spacing: 1.2px;
-            background: linear-gradient(90deg, #22d3ee, #c084fc, #34d399, #22d3ee);
-            background-size: 300% auto;
+            letter-spacing: 1px;
+            background: linear-gradient(90deg, #38bdf8, #c084fc, #34d399, #38bdf8);
+            background-size: 250% auto;
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            animation: gradientFlow 5s linear infinite;
+            animation: shimmer 6s linear infinite;
         }
-        @keyframes gradientFlow {
+        @keyframes shimmer {
             0% { background-position: 0% center; }
-            100% { background-position: 300% center; }
+            100% { background-position: 250% center; }
         }
-        .subtitle { margin-top: 0.4rem; font-size: 0.9rem; color: #94a3b8; }
-        .badge {
+        .sub { margin-top: 0.35rem; font-size: 0.9rem; color: #94a3b8; }
+        .status-pill {
             display: inline-flex;
             align-items: center;
             gap: 8px;
@@ -118,97 +140,106 @@ DASHBOARD_HTML = """
             padding: 6px 16px;
             border-radius: 999px;
             background: rgba(16, 185, 129, 0.14);
-            border: 1px solid rgba(52, 211, 153, 0.45);
+            border: 1px solid rgba(52, 211, 153, 0.4);
             color: #6ee7b7;
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             font-weight: 700;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.6px;
         }
-        .dot {
+        .pulse-dot {
             width: 8px;
             height: 8px;
             border-radius: 50%;
             background: #34d399;
-            box-shadow: 0 0 10px #34d399;
-            animation: ping 1.4s infinite;
+            box-shadow: 0 0 12px #34d399;
+            animation: dotBeat 1.5s infinite;
         }
-        @keyframes ping {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.35; transform: scale(0.8); }
+        @keyframes dotBeat {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.35); opacity: 0.45; }
         }
-        .grid-stats {
+        .stats-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(4, 1fr);
             gap: 10px;
-            margin-top: 1.6rem;
+            margin-top: 1.5rem;
         }
-        .box {
-            background: rgba(2, 6, 23, 0.65);
+        .stat-card {
+            background: rgba(2, 6, 23, 0.62);
             border: 1px solid rgba(148, 163, 184, 0.16);
             border-radius: 14px;
-            padding: 12px 8px;
+            padding: 12px 6px;
+            transition: transform 0.2s ease, border-color 0.2s ease;
         }
-        .box-title { font-size: 0.68rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; }
-        .box-val { margin-top: 5px; font-size: 0.95rem; font-weight: 700; color: #f8fafc; }
-        .creator-box {
+        .stat-card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(56, 189, 248, 0.45);
+        }
+        .stat-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.7px; color: #94a3b8; }
+        .stat-value { margin-top: 5px; font-size: 0.92rem; font-weight: 800; }
+        .footer {
             margin-top: 1.6rem;
-            padding-top: 1.2rem;
-            border-top: 1px solid rgba(148, 163, 184, 0.16);
+            padding-top: 1.1rem;
+            border-top: 1px solid rgba(148, 163, 184, 0.15);
             font-size: 0.88rem;
             color: #cbd5e1;
         }
-        .creator-name {
-            color: #22d3ee;
+        .author {
+            color: #38bdf8;
             font-weight: 800;
-            text-shadow: 0 0 12px rgba(34, 211, 238, 0.65);
+            text-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
         }
-        @media (max-width: 480px) {
-            .grid-stats { grid-template-columns: 1fr; }
+        @media (max-width: 520px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
         }
     </style>
 </head>
 <body>
-    <div class="grid-bg"></div>
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
+    <div class="cyber-grid"></div>
+    <div class="glow-orb orb-cyan"></div>
+    <div class="glow-orb orb-violet"></div>
 
-    <div class="card">
-        <div class="shield-wrap"><span class="shield-icon">🛡️</span></div>
-        <h1>SAFI GUARD</h1>
-        <p class="subtitle">24/7 Anti-Nuke, Auto-Mod &amp; Security Shield</p>
-        <div class="badge"><span class="dot"></span> ONLINE &amp; MONITORING</div>
+    <div class="panel">
+        <div class="emblem"><span>🛡️</span></div>
+        <div class="title">SAFI GUARD</div>
+        <p class="sub">Gemini AI Moderation • Anti-Nuke • Interactive Arcade</p>
+        <div class="status-pill"><span class="pulse-dot"></span> SYSTEM ONLINE &amp; ARMED</div>
 
-        <div class="grid-stats">
-            <div class="box">
-                <div class="box-title">Nuke Limit</div>
-                <div class="box-val" style="color:#22d3ee;">3 / 60s</div>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Anti-Nuke</div>
+                <div class="stat-value" style="color:#38bdf8;">3 / 60s</div>
             </div>
-            <div class="box">
-                <div class="box-title">Spam Timeout</div>
-                <div class="box-val" style="color:#34d399;">1 Hour</div>
+            <div class="stat-card">
+                <div class="stat-label">Spam Mute</div>
+                <div class="stat-value" style="color:#34d399;">1 Hour</div>
             </div>
-            <div class="box">
-                <div class="box-title">Gaali Limit</div>
-                <div class="box-val" style="color:#c084fc;">3 Strikes</div>
+            <div class="stat-card">
+                <div class="stat-label">Gaali Limit</div>
+                <div class="stat-value" style="color:#c084fc;">3 Strikes</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Uptime</div>
+                <div class="stat-value" id="uptime" style="color:#fbbf24;">00:00:00</div>
             </div>
         </div>
 
-        <div class="creator-box">
-            Built with precision by <span class="creator-name">Safi_bluetick</span> ⚡
+        <div class="footer">
+            Crafted &amp; Engineered by <span class="author">Safi_bluetick</span> ⚡
         </div>
     </div>
 
     <script>
-        const startSec = Math.floor(Date.now() / 1000);
-        function updateClock() {
-            const elapsed = Math.max(0, Math.floor(Date.now() / 1000) - startSec);
-            const h = String(Math.floor(elapsed / 3600)).padStart(2, '0');
-            const m = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
-            const s = String(elapsed % 60).padStart(2, '0');
+        const startedAt = Math.floor(Date.now() / 1000);
+        function tick() {
+            const diff = Math.max(0, Math.floor(Date.now() / 1000) - startedAt);
+            const h = String(Math.floor(diff / 3600)).padStart(2, '0');
+            const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+            const s = String(diff % 60).padStart(2, '0');
             document.getElementById('uptime').textContent = `${h}:${m}:${s}`;
         }
-        setInterval(updateClock, 1000);
-        updateClock();
+        setInterval(tick, 1000);
+        tick();
     </script>
 </body>
 </html>
@@ -227,7 +258,80 @@ def keep_alive():
     t.start()
 
 # ==========================================================
-#   2. DISCORD BOT CONFIGURATION & AUTO-MOD LISTS
+#   2. GEMINI API CLIENT (MODERATION + !AI COMMAND)
+# ==========================================================
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+
+def call_gemini(prompt: str, system_instruction: str = "", json_mode: bool = False) -> str | None:
+    if not GEMINI_API_KEY:
+        return None
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
+    payload = {
+        "contents": [
+            {
+                "role": "user",
+                "parts": [{"text": prompt}]
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.1 if json_mode else 0.7,
+            "maxOutputTokens": 120 if json_mode else 500,
+        }
+    }
+    if system_instruction:
+        payload["systemInstruction"] = {
+            "parts": [{"text": system_instruction}]
+        }
+    if json_mode:
+        payload["generationConfig"]["responseMimeType"] = "application/json"
+
+    try:
+        resp = requests.post(url, json=payload, timeout=12)
+        if resp.status_code == 200:
+            data = resp.json()
+            candidates = data.get("candidates", [])
+            if candidates:
+                parts = candidates[0].get("content", {}).get("parts", [])
+                text = "".join(p.get("text", "") for p in parts if "text" in p).strip()
+                return text or None
+        else:
+            print(f"⚠️ Gemini API HTTP {resp.status_code}: {resp.text[:200]}")
+    except Exception as e:
+        print(f"⚠️ Gemini request error: {e}")
+    return None
+
+def gemini_moderate_message(text: str) -> dict:
+    """
+    Returns dict with action: 'hack_ban' | 'gaali' | 'spam' | 'allow' and reason.
+    """
+    sys_prompt = (
+        "You are Safi Guard's moderation engine for a Discord server. "
+        "Analyze the user's message and return strictly JSON with keys 'action' and 'reason'. "
+        "Allowed 'action' values:\n"
+        "- 'hack_ban': hacking tools, token/cookie loggers, stealers, malware, cheats/exploits, phishing/scam links.\n"
+        "- 'gaali': profanity, slurs, abusive insults in English, Roman Urdu, or Hinglish.\n"
+        "- 'spam': repetitive spam, message flood, or unsolicited promo spam.\n"
+        "- 'allow': normal, safe conversation."
+    )
+    raw = call_gemini(f"Message to classify:\n{text[:800]}", system_instruction=sys_prompt, json_mode=True)
+    if raw:
+        try:
+            cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.IGNORECASE)
+            parsed = json.loads(cleaned)
+            action = parsed.get("action", "allow")
+            if action in {"hack_ban", "gaali", "spam", "allow"}:
+                return {
+                    "action": action,
+                    "reason": str(parsed.get("reason", "Flagged by Gemini AI"))[:200]
+                }
+        except Exception:
+            pass
+    return {"action": "allow", "reason": "Fallback"}
+
+# ==========================================================
+#   3. DISCORD BOT CONFIGURATION & AUTO-MOD LISTS
 # ==========================================================
 intents = discord.Intents.default()
 intents.members = True
@@ -236,16 +340,13 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)
 
-# Anti-Nuke Settings
 BAN_LIMIT = 3
 TIME_WINDOW = 60
 
-# Spam Settings -> 1 Hour (3600 seconds) Timeout
 SPAM_LIMIT = 5
 SPAM_WINDOW = 6
-SPAM_TIMEOUT_SECONDS = 3600
+SPAM_TIMEOUT_SECONDS = 3600  # 1 Hour
 
-# Gaali Strike Settings -> Warn 1, Warn 2, Ban on 3rd
 GAALI_BAN_STRIKES = 3
 
 env_log_id = os.getenv("LOG_CHANNEL_ID", "0").strip()
@@ -253,20 +354,17 @@ LOG_CHANNEL_ID = int(env_log_id) if env_log_id.isdigit() else 0
 
 nuke_tracker = defaultdict(list)
 spam_tracker = defaultdict(list)
-gaali_strikes = defaultdict(int)  # {user_id: strike_count}
+gaali_strikes = defaultdict(int)
 
-# Hacking / Stealer / Phishing / Malware Link & Keyword Indicators
 URL_PATTERN = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
 HACK_KEYWORDS = [
     "grabber", "token-logger", "tokenlogger", "cookie-logger", "cookielogger",
     "stealer", "infostealer", "rat", "trojan", "keylogger", "malware",
     "exploit", "cracked-cheat", "cheat-loader", "aimbot-crack", "free-nitro-hack",
     "discord-hack", "account-hack", "phish", "phishing", "payload", "backdoor",
-    "bypass-2fa", "2fa-bypass", "session-stealer", "roblox-cookie", "minecraft-alt-gen-hack"
+    "bypass-2fa", "2fa-bypass", "session-stealer", "roblox-cookie"
 ]
 
-# Gaali Word List (English, Urdu/Roman Urdu, Hinglish common profanity)
-# Apni zaroorat ke mutabiq words add/remove kar sakte ho
 GAALI_WORDS = [
     "fuck", "bitch", "bastard", "asshole", "dick", "slut", "whore", "idiot",
     "madarchod", "bhenchod", "bhosdike", "chutiya", "bc", "mc", "bsdk",
@@ -274,8 +372,8 @@ GAALI_WORDS = [
 ]
 
 PRESENCES = [
-    discord.Activity(type=discord.ActivityType.watching, name="🛡️ Safi Guard | 24/7"),
-    discord.Activity(type=discord.ActivityType.listening, name="⚡ 3 Ban/Kick = Auto-Ban"),
+    discord.Activity(type=discord.ActivityType.watching, name="🛡️ Safi Guard AI | 24/7"),
+    discord.Activity(type=discord.ActivityType.listening, name="⚡ !ai • !ttt • 3 Ban = Auto-Ban"),
     discord.Activity(type=discord.ActivityType.playing, name="💻 Made by Safi_bluetick"),
 ]
 
@@ -287,14 +385,15 @@ async def cycle_presence():
 @bot.event
 async def on_ready():
     print("==============================================")
-    print("   🛡️ SAFI GUARD IS NOW ONLINE")
+    print("   🛡️ SAFI GUARD AI IS NOW ONLINE")
     print(f"   🤖 Bot Account : {bot.user}")
+    print(f"   🧠 Gemini Model: {GEMINI_MODEL if GEMINI_API_KEY else 'Not Configured (Rule Fallback)'}")
     print("   ⚡ Developer   : Safi_bluetick")
     print("==============================================")
     if not cycle_presence.is_running():
         cycle_presence.start()
 
-async def log_event(guild, title, desc, color=0x22d3ee):
+async def log_event(guild, title, desc, color=0x38bdf8):
     if not guild or LOG_CHANNEL_ID == 0:
         return
     ch = guild.get_channel(LOG_CHANNEL_ID)
@@ -310,27 +409,20 @@ async def log_event(guild, title, desc, color=0x22d3ee):
 
 def contains_hacking_link(text: str) -> bool:
     lower = text.lower()
-    has_url = bool(URL_PATTERN.search(lower))
-    if not has_url:
+    if not URL_PATTERN.search(lower):
         return False
     return any(word in lower for word in HACK_KEYWORDS)
 
 def contains_gaali(text: str) -> bool:
-    # Normalize text to catch obfuscations like f*ck, b.c., m.c.
     cleaned = re.sub(r"[^a-zA-Z0-9\s]", " ", text.lower())
     tokens = set(cleaned.split())
-    for word in GAALI_WORDS:
-        if word in tokens:
-            return True
-    # Check compact version for joined profanity like madarchod / bhenchod
+    if any(word in tokens for word in GAALI_WORDS):
+        return True
     compact = re.sub(r"[^a-zA-Z0-9]", "", text.lower())
-    for word in ["madarchod", "bhenchod", "bhosdike", "chutiya", "asshole", "bastard", "motherfucker"]:
-        if word in compact:
-            return True
-    return False
+    return any(w in compact for w in ["madarchod", "bhenchod", "bhosdike", "chutiya", "asshole", "bastard", "motherfucker"])
 
 # ==========================================================
-#   3. ANTI-NUKE ENGINE (3 BAN/KICK = AUTO-BAN)
+#   4. ANTI-NUKE & SMART AI AUTO-MODERATION
 # ==========================================================
 async def process_nuke_action(guild, actor, action_type):
     if not actor or actor.id in (guild.owner_id, bot.user.id):
@@ -359,8 +451,7 @@ async def process_nuke_action(guild, actor, action_type):
             await log_event(
                 guild,
                 "⚠️ ANTI-NUKE PERMISSION ALERT",
-                f"{actor.mention} crossed `{BAN_LIMIT}` {action_type}s, but I lack role hierarchy to ban them!\n"
-                f"**Fix:** Move **Safi Guard** role above moderator roles.",
+                f"{actor.mention} crossed `{BAN_LIMIT}` {action_type}s, but I lack role hierarchy to ban them!",
                 color=0xf59e0b
             )
 
@@ -383,9 +474,110 @@ async def on_member_remove(member):
             await process_nuke_action(guild, entry.user, "kick")
             break
 
-# ==========================================================
-#   4. AUTO-MODERATION (HACKING LINK BAN, GAALI 3X, SPAM 1H)
-# ==========================================================
+async def apply_gaali_strike(message, member, reason="Abusive language"):
+    try:
+        await message.delete()
+    except discord.Forbidden:
+        pass
+
+    gaali_strikes[member.id] += 1
+    strikes = gaali_strikes[member.id]
+
+    if strikes < GAALI_BAN_STRIKES:
+        await message.channel.send(
+            f"⚠️ {member.mention}, **Warning #{strikes}/{GAALI_BAN_STRIKES}**: Gaali / abusive language is not allowed! "
+            f"({GAALI_BAN_STRIKES - strikes} warning(s) left before auto-ban)."
+        )
+        await log_event(
+            message.guild,
+            f"⚠️ GAALI WARNING #{strikes}/{GAALI_BAN_STRIKES}",
+            f"**User:** {member.mention} (`{member.id}`)\n"
+            f"**Channel:** {message.channel.mention}\n"
+            f"**Reason:** `{reason}`",
+            color=0xf59e0b
+        )
+    else:
+        try:
+            await message.guild.ban(
+                member,
+                reason=f"Auto-Mod: Reached {GAALI_BAN_STRIKES} gaali strikes ({reason}) | Safi Guard"
+            )
+            gaali_strikes[member.id] = 0
+            await message.channel.send(
+                f"🔨 {member.mention} reached **{GAALI_BAN_STRIKES}/3 gaali warnings** and has been **banned**."
+            )
+            await log_event(
+                message.guild,
+                "🔨 GAALI 3RD STRIKE AUTO-BAN",
+                f"**User:** {member.mention} (`{member.id}`)\n"
+                f"**Channel:** {message.channel.mention}\n"
+                f"**Action:** `BANNED AFTER 3 WARNINGS`",
+                color=0xef4444
+            )
+        except discord.Forbidden:
+            await log_event(
+                message.guild,
+                "⚠️ MISSING BAN PERMISSION",
+                f"{member.mention} reached `{GAALI_BAN_STRIKES}` gaali strikes, but I lack role hierarchy to ban them.",
+                color=0xf59e0b
+            )
+
+async def apply_hack_ban(message, member, reason="Hacking/malicious link"):
+    try:
+        await message.delete()
+    except discord.Forbidden:
+        pass
+    try:
+        await message.guild.ban(
+            member,
+            reason=f"Auto-Mod: {reason} | Safi Guard by Safi_bluetick"
+        )
+        await message.channel.send(
+            f"🔨 {member.mention} was **banned** for sending a hacking/suspicious link."
+        )
+        await log_event(
+            message.guild,
+            "🏴‍☠️ HACKING LINK AUTO-BAN",
+            f"**User:** {member.mention} (`{member.id}`)\n"
+            f"**Channel:** {message.channel.mention}\n"
+            f"**Reason:** `{reason}`",
+            color=0xef4444
+        )
+    except discord.Forbidden:
+        await log_event(
+            message.guild,
+            "⚠️ MISSING BAN PERMISSION",
+            f"Hacking link from {member.mention} detected, but I lack role hierarchy to ban them.",
+            color=0xf59e0b
+        )
+
+async def apply_spam_timeout(message, member, reason="Spamming"):
+    try:
+        await message.delete()
+    except discord.Forbidden:
+        pass
+    try:
+        until = discord.utils.utcnow() + datetime.timedelta(seconds=SPAM_TIMEOUT_SECONDS)
+        await member.timeout(until, reason=f"Auto-Mod: {reason} (1 Hour Timeout) | Safi Guard")
+        await message.channel.send(
+            f"⏳ {member.mention} has been given a **1 hour timeout** for spamming."
+        )
+        await log_event(
+            message.guild,
+            "⏳ SPAM AUTO-TIMEOUT (1 HOUR)",
+            f"**User:** {member.mention} (`{member.id}`)\n"
+            f"**Channel:** {message.channel.mention}\n"
+            f"**Duration:** `1 Hour (60 Minutes)`",
+            color=0xa855f7
+        )
+    except discord.Forbidden:
+        await log_event(
+            message.guild,
+            "⚠️ MISSING TIMEOUT PERMISSION",
+            f"Spam from {member.mention} detected, but I lack `Moderate Members` permission or role hierarchy.",
+            color=0xf59e0b
+        )
+
 @bot.event
 async def on_message(message):
     if message.author.bot or not message.guild:
@@ -398,91 +590,18 @@ async def on_message(message):
         or member.guild_permissions.manage_messages
     )
 
-    if not is_privileged:
+    if not is_privileged and not message.content.lower().startswith("!ai"):
         content = message.content or ""
 
-        # A) Hacking / Malicious Link -> Instant Ban
+        # Fast local rule checks first
         if contains_hacking_link(content):
-            try:
-                await message.delete()
-            except discord.Forbidden:
-                pass
-            try:
-                await message.guild.ban(
-                    member,
-                    reason="Auto-Mod: Sent hacking/malicious link | Safi Guard by Safi_bluetick"
-                )
-                await message.channel.send(
-                    f"🔨 {member.mention} was **banned** for sending a hacking/suspicious link."
-                )
-                await log_event(
-                    message.guild,
-                    "🏴‍☠️ HACKING LINK AUTO-BAN",
-                    f"**User:** {member.mention} (`{member.id}`)\n"
-                    f"**Channel:** {message.channel.mention}\n"
-                    f"**Action:** `INSTANT BAN` 🔨",
-                    color=0xef4444
-                )
-            except discord.Forbidden:
-                await log_event(
-                    message.guild,
-                    "⚠️ MISSING BAN PERMISSION",
-                    f"Hacking link detected from {member.mention}, but role hierarchy is too low to ban.",
-                    color=0xf59e0b
-                )
+            await apply_hack_ban(message, member, "Suspicious/hacking link keyword")
             return
 
-        # B) Gaali -> Warn #1, Warn #2, Ban on #3
         if contains_gaali(content):
-            try:
-                await message.delete()
-            except discord.Forbidden:
-                pass
-
-            gaali_strikes[member.id] += 1
-            strikes = gaali_strikes[member.id]
-
-            if strikes < GAALI_BAN_STRIKES:
-                await message.channel.send(
-                    f"⚠️ {member.mention}, **Warning #{strikes}/{GAALI_BAN_STRIKES}**: Gaali / abusive language is not allowed! "
-                    f"({GAALI_BAN_STRIKES - strikes} warning(s) left before auto-ban)."
-                )
-                await log_event(
-                    message.guild,
-                    f"⚠️ GAALI WARNING #{strikes}/{GAALI_BAN_STRIKES}",
-                    f"**User:** {member.mention} (`{member.id}`)\n"
-                    f"**Channel:** {message.channel.mention}\n"
-                    f"**Strikes:** `{strikes}/{GAALI_BAN_STRIKES}`",
-                    color=0xf59e0b
-                )
-            else:
-                try:
-                    await message.guild.ban(
-                        member,
-                        reason=f"Auto-Mod: Reached {GAALI_BAN_STRIKES} gaali warnings | Safi Guard by Safi_bluetick"
-                    )
-                    gaali_strikes[member.id] = 0
-                    await message.channel.send(
-                        f"🔨 {member.mention} reached **{GAALI_BAN_STRIKES}/3 gaali warnings** and has been **banned**."
-                    )
-                    await log_event(
-                        message.guild,
-                        "🔨 GAALI 3RD STRIKE AUTO-BAN",
-                        f"**User:** {member.mention} (`{member.id}`)\n"
-                        f"**Channel:** {message.channel.mention}\n"
-                        f"**Action:** `BANNED AFTER 3 WARNINGS`",
-                        color=0xef4444
-                    )
-                except discord.Forbidden:
-                    await log_event(
-                        message.guild,
-                        "⚠️ MISSING BAN PERMISSION",
-                        f"{member.mention} reached `{GAALI_BAN_STRIKES}` gaali strikes, but I cannot ban them due to role position.",
-                        color=0xf59e0b
-                    )
+            await apply_gaali_strike(message, member, "Profanity / abusive language")
             return
 
-        # C) Spam -> 1 Hour (3600s) Timeout
         now = time.time()
         uid = member.id
         spam_tracker[uid] = [t for t in spam_tracker[uid] if now - t < SPAM_WINDOW]
@@ -490,38 +609,216 @@ async def on_message(message):
 
         if len(spam_tracker[uid]) >= SPAM_LIMIT:
             spam_tracker[uid].clear()
-            try:
-                await message.delete()
-            except discord.Forbidden:
-                pass
-            try:
-                until = discord.utils.utcnow() + datetime.timedelta(seconds=SPAM_TIMEOUT_SECONDS)
-                await member.timeout(until, reason="Auto-Mod: Spamming (1 Hour Timeout) | Safi Guard")
-                await message.channel.send(
-                    f"⏳ {member.mention} has been given a **1 hour timeout** for spamming."
-                )
-                await log_event(
-                    message.guild,
-                    "⏳ SPAM AUTO-TIMEOUT (1 HOUR)",
-                    f"**User:** {member.mention} (`{member.id}`)\n"
-                    f"**Channel:** {message.channel.mention}\n"
-                    f"**Duration:** `1 Hour (60 Minutes)`",
-                    color=0xa855f7
-                )
-            except discord.Forbidden:
-                await log_event(
-                    message.guild,
-                    "⚠️ MISSING TIMEOUT PERMISSION",
-                    f"Spam detected from {member.mention}, but I lack `Moderate Members` permission or role hierarchy.",
-                    color=0xf59e0b
-                )
+            await apply_spam_timeout(message, member, "Message flood / spam")
             return
+
+        # Gemini AI semantic check for links or longer messages
+        if GEMINI_API_KEY and (URL_PATTERN.search(content) or len(content) >= 12):
+            verdict = gemini_moderate_message(content)
+            action = verdict["action"]
+            reason = verdict["reason"]
+            if action == "hack_ban":
+                await apply_hack_ban(message, member, reason)
+                return
+            elif action == "gaali":
+                await apply_gaali_strike(message, member, reason)
+                return
+            elif action == "spam":
+                await apply_spam_timeout(message, member, reason)
+                return
 
     await bot.process_commands(message)
 
 # ==========================================================
-#   5. MODERATION & INFO COMMANDS
+#   5. INTERACTIVE TIC-TAC-TOE GAME (!ttt)
 # ==========================================================
+WIN_COMBOS = [
+    (0, 1, 2), (3, 4, 5), (6, 7, 8),
+    (0, 3, 6), (1, 4, 7), (2, 5, 8),
+    (0, 4, 8), (2, 4, 6),
+]
+
+def check_ttt_winner(board):
+    for a, b, c in WIN_COMBOS:
+        if board[a] != " " and board[a] == board[b] == board[c]:
+            return board[a]
+    if " " not in board:
+        return "DRAW"
+    return None
+
+class TTTButton(discord.ui.Button):
+    def __init__(self, idx: int):
+        super().__init__(style=discord.ButtonStyle.secondary, label="\u200b", row=idx // 3)
+        self.idx = idx
+
+    async def callback(self, interaction: discord.Interaction):
+        view: TicTacToeView = self.view
+        current_player = view.player_x if view.turn == "X" else view.player_o
+
+        if current_player is None:
+            if interaction.user.id != view.player_x.id:
+                await interaction.response.send_message("❌ This is not your solo match!", ephemeral=True)
+                return
+        elif interaction.user.id != current_player.id:
+            await interaction.response.send_message("❌ It's not your turn right now!", ephemeral=True)
+            return
+
+        if view.board[self.idx] != " ":
+            await interaction.response.send_message("❌ Spot already taken!", ephemeral=True)
+            return
+
+        view.board[self.idx] = view.turn
+        self.label = "❌" if view.turn == "X" else "⭕"
+        self.style = discord.ButtonStyle.danger if view.turn == "X" else discord.ButtonStyle.primary
+        self.disabled = True
+
+        result = check_ttt_winner(view.board)
+        if result:
+            for item in view.children:
+                item.disabled = True
+            view.stop()
+            if result == "DRAW":
+                status_text = "🤝 **Match Drawn!** Well played!"
+            elif result == "X":
+                status_text = f"🏆 **{view.player_x.mention} (`❌`) wins the game!**"
+            else:
+                winner_mention = view.player_o.mention if view.player_o else "**Safi Guard AI (`⭕`)**"
+                status_text = f"🏆 {winner_mention} wins the game!"
+            await interaction.response.edit_message(content=status_text, view=view)
+            return
+
+        # Switch turn
+        view.turn = "O" if view.turn == "X" else "X"
+
+        # If solo mode and it's bot's turn (O)
+        if view.player_o is None and view.turn == "O":
+            empty_spots = [i for i, cell in enumerate(view.board) if cell == " "]
+            if empty_spots:
+                bot_choice = random.choice(empty_spots)
+                view.board[bot_choice] = "O"
+                bot_btn = view.children[bot_choice]
+                bot_btn.label = "⭕"
+                bot_btn.style = discord.ButtonStyle.primary
+                bot_btn.disabled = True
+
+                bot_res = check_ttt_winner(view.board)
+                if bot_res:
+                    for item in view.children:
+                        item.disabled = True
+                    view.stop()
+                    if bot_res == "DRAW":
+                        status_text = "🤝 **Match Drawn!**"
+                    else:
+                        status_text = "🤖 **Safi Guard AI (`⭕`) wins!** Try again with `!ttt`."
+                    await interaction.response.edit_message(content=status_text, view=view)
+                    return
+
+            view.turn = "X"
+
+        next_player = view.player_x.mention if view.turn == "X" else (view.player_o.mention if view.player_o else "Safi Guard AI")
+        symbol = "❌" if view.turn == "X" else "⭕"
+        await interaction.response.edit_message(
+            content=f"🎮 **Tic-Tac-Toe** • Turn: {next_player} (`{symbol}`)",
+            view=view
+        )
+
+class TicTacToeView(discord.ui.View):
+    def __init__(self, player_x: discord.Member, player_o: discord.Member | None):
+        super().__init__(timeout=180)
+        self.player_x = player_x
+        self.player_o = player_o
+        self.turn = "X"
+        self.board = [" "] * 9
+        for i in range(9):
+            self.add_item(TTTButton(i))
+
+@bot.command(aliases=["tictactoe", "xo"])
+async def ttt(ctx, opponent: discord.Member = None):
+    if opponent and opponent.bot:
+        await ctx.send("❌ You cannot challenge another bot! Use `!ttt` for AI mode or `!ttt @player`.")
+        return
+    if opponent and opponent.id == ctx.author.id:
+        await ctx.send("❌ You cannot play against yourself! Mention a friend or use `!ttt`.")
+        return
+
+    view = TicTacToeView(ctx.author, opponent)
+    if opponent:
+        msg = f"🎮 **Tic-Tac-Toe Started!** {ctx.author.mention} (`❌`) vs {opponent.mention} (`⭕`)\nTurn: {ctx.author.mention} (`❌`)"
+    else:
+        msg = f"🎮 **Solo Tic-Tac-Toe Started!** {ctx.author.mention} (`❌`) vs **Safi Guard AI** (`⭕`)\nTurn: {ctx.author.mention} (`❌`)"
+    await ctx.send(msg, view=view)
+
+# ==========================================================
+#   6. MODERATION, !CLEAR, !AI & INFO COMMANDS
+# ==========================================================
+@bot.command(name="ai")
+async def ai_ask(ctx, *, question: str = None):
+    if not question:
+        await ctx.send("❌ Sawal likho! Example: `!Ai who is elon musk`")
+        return
+    if not GEMINI_API_KEY:
+        await ctx.send("❌ `GEMINI_API_KEY` environment variable set nahi hai.")
+        return
+
+    async with ctx.typing():
+        sys_inst = (
+            "You are Safi Guard AI inside a Discord server built by Safi_bluetick. "
+            "Give clear, helpful, concise answers that fit nicely in a Discord embed (under 1800 characters)."
+        )
+        answer = call_gemini(question, system_instruction=sys_inst, json_mode=False)
+
+    if not answer:
+        await ctx.send("⚠️ Gemini AI se response nahi mil saka. Thori der baad dobara try karo.")
+        return
+
+    if len(answer) > 1900:
+        answer = answer[:1900] + "..."
+
+    embed = discord.Embed(
+        title="🧠 Safi Guard • Gemini AI",
+        color=0x38bdf8,
+        timestamp=datetime.datetime.now(datetime.timezone.utc)
+    )
+    embed.add_field(name="❓ Question", value=question[:500], inline=False)
+    embed.add_field(name="💡 Answer", value=answer, inline=False)
+    embed.set_footer(text=f"Asked by {ctx.author} • Powered by Gemini & Safi_bluetick")
+    await ctx.send(embed=embed)
+
+@bot.command()
+@commands.has_permissions(manage_messages=True)
+async def clear(ctx, *args):
+    """
+    Staff-only message purge command.
+    Supports: !clear 12  OR  !clear amount 12
+    """
+    if not args:
+        await ctx.send("❌ Count batao! Example: `!clear 12`", delete_after=6)
+        return
+
+    amount = None
+    for token in args:
+        if token.isdigit():
+            amount = int(token)
+            break
+
+    if amount is None or amount < 1 or amount > 100:
+        await ctx.send("❌ Please enter a valid number between `1` and `100` (e.g., `!clear 12`).", delete_after=6)
+        return
+
+    try:
+        await ctx.message.delete()
+    except (discord.Forbidden, discord.HTTPException):
+        pass
+
+    deleted = await ctx.channel.purge(limit=amount)
+    confirm_msg = await ctx.send(f"🧹 Deleted **`{len(deleted)}`** message(s) by {ctx.author.mention}.", delete_after=5)
+    await log_event(
+        ctx.guild,
+        "🧹 Messages Cleared",
+        f"**Channel:** {ctx.channel.mention}\n**Staff:** {ctx.author.mention}\n**Deleted:** `{len(deleted)}` messages",
+        color=0x38bdf8
+    )
+
 @bot.command(aliases=["info", "security", "help"])
 async def about(ctx):
     uptime_sec = int(time.time() - START_TIME)
@@ -529,19 +826,19 @@ async def about(ctx):
     minutes, seconds = divmod(rem, 60)
 
     embed = discord.Embed(
-        title="🛡️ Safi Guard • Security & Auto-Mod System",
-        description="Automated 24/7 protection against nukers, spammers, abusive language, and malicious links.",
-        color=0x22d3ee,
+        title="🛡️ Safi Guard • AI Security & Utility Bot",
+        description="24/7 Gemini AI moderation, anti-nuke protection, staff tools, and interactive games.",
+        color=0x38bdf8,
         timestamp=datetime.datetime.now(datetime.timezone.utc)
     )
     embed.add_field(name="🚨 Anti-Nuke", value=f"`{BAN_LIMIT}` Bans/Kicks in `{TIME_WINDOW}s` = **Auto-Ban**", inline=False)
     embed.add_field(name="⚠️ Gaali Rule", value="Warn #1 → Warn #2 → **Ban on #3**", inline=True)
     embed.add_field(name="⏳ Spam Rule", value="**1 Hour Timeout**", inline=True)
     embed.add_field(name="🏴‍☠️ Hack Links", value="**Instant Auto-Ban**", inline=True)
-    embed.add_field(name="⏱️ Uptime", value=f"`{hours}h {minutes}m {seconds}s`", inline=True)
-    embed.add_field(name="🏓 Ping", value=f"`{round(bot.latency * 1000)}ms`", inline=True)
-    embed.add_field(name="🛠️ Mod Cmds", value="`!ban`, `!kick`, `!timeout`, `!lockdown`, `!unlock`", inline=False)
-    embed.add_field(name="👨‍💻 Created By", value="**Safi_bluetick**", inline=False)
+    embed.add_field(name="🛠️ Staff Cmds", value="`!ban`, `!kick`, `!timeout`, `!clear <n>`, `!lockdown`, `!unlock`", inline=False)
+    embed.add_field(name="🎮 Fun & AI", value="`!ai <question>`, `!ttt [@user]`", inline=False)
+    embed.add_field(name="⏱️ Uptime & Ping", value=f"`{hours}h {minutes}m {seconds}s` • `{round(bot.latency * 1000)}ms`", inline=True)
+    embed.add_field(name="👨‍💻 Created By", value="**Safi_bluetick**", inline=True)
     embed.set_footer(text="⚡ Engineered & Designed by Safi_bluetick")
     await ctx.send(embed=embed)
 
@@ -621,14 +918,14 @@ async def unlock(ctx):
 @bot.event
 async def on_command_error(ctx, error):
     if isinstance(error, commands.MissingPermissions):
-        await ctx.send("❌ You don't have permission to use this command.")
+        await ctx.send("❌ Sirf staff members is command ko use kar sakte hain.")
     elif isinstance(error, commands.MemberNotFound):
-        await ctx.send("❌ Member not found. Mention a valid user like `@user`.")
+        await ctx.send("❌ Member nahi mila. Valid `@user` mention karo.")
     elif isinstance(error, commands.BadArgument):
-        await ctx.send("❌ Invalid argument. Check command format (e.g., `!timeout @user 60 spam`).")
+        await ctx.send("❌ Ghalat input. Command format check karo.")
 
 # ==========================================================
-#   6. STARTUP
+#   7. STARTUP
 # ==========================================================
 if __name__ == "__main__":
     print("🌐 Starting Keep-Alive Web Server...")
