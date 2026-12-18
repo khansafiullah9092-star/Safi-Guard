@@ -3,6 +3,7 @@ from discord.ext import commands, tasks
 from collections import defaultdict
 import time
 import os
+import re
 from flask import Flask
 from threading import Thread
 import datetime
@@ -174,21 +175,21 @@ DASHBOARD_HTML = """
     <div class="card">
         <div class="shield-wrap"><span class="shield-icon">🛡️</span></div>
         <h1>SAFI GUARD</h1>
-        <p class="subtitle">24/7 Automated Anti-Nuke &amp; Moderation Shield</p>
+        <p class="subtitle">24/7 Anti-Nuke, Auto-Mod &amp; Security Shield</p>
         <div class="badge"><span class="dot"></span> ONLINE &amp; MONITORING</div>
 
         <div class="grid-stats">
             <div class="box">
-                <div class="box-title">Nuke Threshold</div>
+                <div class="box-title">Nuke Limit</div>
                 <div class="box-val" style="color:#22d3ee;">3 / 60s</div>
             </div>
             <div class="box">
-                <div class="box-title">Uptime</div>
-                <div class="box-val" id="uptime" style="color:#34d399;">00:00:00</div>
+                <div class="box-title">Spam Timeout</div>
+                <div class="box-val" style="color:#34d399;">1 Hour</div>
             </div>
             <div class="box">
-                <div class="box-title">Status</div>
-                <div class="box-val" style="color:#c084fc;">ARMED</div>
+                <div class="box-title">Gaali Limit</div>
+                <div class="box-val" style="color:#c084fc;">3 Strikes</div>
             </div>
         </div>
 
@@ -226,7 +227,7 @@ def keep_alive():
     t.start()
 
 # ==========================================================
-#   2. DISCORD BOT CONFIGURATION
+#   2. DISCORD BOT CONFIGURATION & AUTO-MOD LISTS
 # ==========================================================
 intents = discord.Intents.default()
 intents.members = True
@@ -235,16 +236,42 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)
 
+# Anti-Nuke Settings
 BAN_LIMIT = 3
 TIME_WINDOW = 60
-SPAM_LIMIT = 6
+
+# Spam Settings -> 1 Hour (3600 seconds) Timeout
+SPAM_LIMIT = 5
 SPAM_WINDOW = 6
+SPAM_TIMEOUT_SECONDS = 3600
+
+# Gaali Strike Settings -> Warn 1, Warn 2, Ban on 3rd
+GAALI_BAN_STRIKES = 3
 
 env_log_id = os.getenv("LOG_CHANNEL_ID", "0").strip()
 LOG_CHANNEL_ID = int(env_log_id) if env_log_id.isdigit() else 0
 
 nuke_tracker = defaultdict(list)
 spam_tracker = defaultdict(list)
+gaali_strikes = defaultdict(int)  # {user_id: strike_count}
+
+# Hacking / Stealer / Phishing / Malware Link & Keyword Indicators
+URL_PATTERN = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
+HACK_KEYWORDS = [
+    "grabber", "token-logger", "tokenlogger", "cookie-logger", "cookielogger",
+    "stealer", "infostealer", "rat", "trojan", "keylogger", "malware",
+    "exploit", "cracked-cheat", "cheat-loader", "aimbot-crack", "free-nitro-hack",
+    "discord-hack", "account-hack", "phish", "phishing", "payload", "backdoor",
+    "bypass-2fa", "2fa-bypass", "session-stealer", "roblox-cookie", "minecraft-alt-gen-hack"
+]
+
+# Gaali Word List (English, Urdu/Roman Urdu, Hinglish common profanity)
+# Apni zaroorat ke mutabiq words add/remove kar sakte ho
+GAALI_WORDS = [
+    "fuck", "bitch", "bastard", "asshole", "dick", "slut", "whore", "idiot",
+    "madarchod", "bhenchod", "bhosdike", "chutiya", "bc", "mc", "bsdk",
+    "harami", "kutta", "kutti", "gandu", "randi", "laudu", "lund", "gaand"
+]
 
 PRESENCES = [
     discord.Activity(type=discord.ActivityType.watching, name="🛡️ Safi Guard | 24/7"),
@@ -281,8 +308,29 @@ async def log_event(guild, title, desc, color=0x22d3ee):
         embed.set_footer(text="⚡ Safi Guard • Developed by Safi_bluetick")
         await ch.send(embed=embed)
 
+def contains_hacking_link(text: str) -> bool:
+    lower = text.lower()
+    has_url = bool(URL_PATTERN.search(lower))
+    if not has_url:
+        return False
+    return any(word in lower for word in HACK_KEYWORDS)
+
+def contains_gaali(text: str) -> bool:
+    # Normalize text to catch obfuscations like f*ck, b.c., m.c.
+    cleaned = re.sub(r"[^a-zA-Z0-9\s]", " ", text.lower())
+    tokens = set(cleaned.split())
+    for word in GAALI_WORDS:
+        if word in tokens:
+            return True
+    # Check compact version for joined profanity like madarchod / bhenchod
+    compact = re.sub(r"[^a-zA-Z0-9]", "", text.lower())
+    for word in ["madarchod", "bhenchod", "bhosdike", "chutiya", "asshole", "bastard", "motherfucker"]:
+        if word in compact:
+            return True
+    return False
+
 # ==========================================================
-#   3. ANTI-NUKE & ANTI-SPAM ENGINE
+#   3. ANTI-NUKE ENGINE (3 BAN/KICK = AUTO-BAN)
 # ==========================================================
 async def process_nuke_action(guild, actor, action_type):
     if not actor or actor.id in (guild.owner_id, bot.user.id):
@@ -335,14 +383,108 @@ async def on_member_remove(member):
             await process_nuke_action(guild, entry.user, "kick")
             break
 
+# ==========================================================
+#   4. AUTO-MODERATION (HACKING LINK BAN, GAALI 3X, SPAM 1H)
+# ==========================================================
 @bot.event
 async def on_message(message):
     if message.author.bot or not message.guild:
         return
 
-    if not message.author.guild_permissions.administrator:
+    member = message.author
+    is_privileged = (
+        member.id == message.guild.owner_id
+        or member.guild_permissions.administrator
+        or member.guild_permissions.manage_messages
+    )
+
+    if not is_privileged:
+        content = message.content or ""
+
+        # A) Hacking / Malicious Link -> Instant Ban
+        if contains_hacking_link(content):
+            try:
+                await message.delete()
+            except discord.Forbidden:
+                pass
+            try:
+                await message.guild.ban(
+                    member,
+                    reason="Auto-Mod: Sent hacking/malicious link | Safi Guard by Safi_bluetick"
+                )
+                await message.channel.send(
+                    f"🔨 {member.mention} was **banned** for sending a hacking/suspicious link."
+                )
+                await log_event(
+                    message.guild,
+                    "🏴‍☠️ HACKING LINK AUTO-BAN",
+                    f"**User:** {member.mention} (`{member.id}`)\n"
+                    f"**Channel:** {message.channel.mention}\n"
+                    f"**Action:** `INSTANT BAN` 🔨",
+                    color=0xef4444
+                )
+            except discord.Forbidden:
+                await log_event(
+                    message.guild,
+                    "⚠️ MISSING BAN PERMISSION",
+                    f"Hacking link detected from {member.mention}, but role hierarchy is too low to ban.",
+                    color=0xf59e0b
+                )
+            return
+
+        # B) Gaali -> Warn #1, Warn #2, Ban on #3
+        if contains_gaali(content):
+            try:
+                await message.delete()
+            except discord.Forbidden:
+                pass
+
+            gaali_strikes[member.id] += 1
+            strikes = gaali_strikes[member.id]
+
+            if strikes < GAALI_BAN_STRIKES:
+                await message.channel.send(
+                    f"⚠️ {member.mention}, **Warning #{strikes}/{GAALI_BAN_STRIKES}**: Gaali / abusive language is not allowed! "
+                    f"({GAALI_BAN_STRIKES - strikes} warning(s) left before auto-ban)."
+                )
+                await log_event(
+                    message.guild,
+                    f"⚠️ GAALI WARNING #{strikes}/{GAALI_BAN_STRIKES}",
+                    f"**User:** {member.mention} (`{member.id}`)\n"
+                    f"**Channel:** {message.channel.mention}\n"
+                    f"**Strikes:** `{strikes}/{GAALI_BAN_STRIKES}`",
+                    color=0xf59e0b
+                )
+            else:
+                try:
+                    await message.guild.ban(
+                        member,
+                        reason=f"Auto-Mod: Reached {GAALI_BAN_STRIKES} gaali warnings | Safi Guard by Safi_bluetick"
+                    )
+                    gaali_strikes[member.id] = 0
+                    await message.channel.send(
+                        f"🔨 {member.mention} reached **{GAALI_BAN_STRIKES}/3 gaali warnings** and has been **banned**."
+                    )
+                    await log_event(
+                        message.guild,
+                        "🔨 GAALI 3RD STRIKE AUTO-BAN",
+                        f"**User:** {member.mention} (`{member.id}`)\n"
+                        f"**Channel:** {message.channel.mention}\n"
+                        f"**Action:** `BANNED AFTER 3 WARNINGS`",
+                        color=0xef4444
+                    )
+                except discord.Forbidden:
+                    await log_event(
+                        message.guild,
+                        "⚠️ MISSING BAN PERMISSION",
+                        f"{member.mention} reached `{GAALI_BAN_STRIKES}` gaali strikes, but I cannot ban them due to role position.",
+                        color=0xf59e0b
+                    )
+            return
+
+        # C) Spam -> 1 Hour (3600s) Timeout
         now = time.time()
-        uid = message.author.id
+        uid = member.id
         spam_tracker[uid] = [t for t in spam_tracker[uid] if now - t < SPAM_WINDOW]
         spam_tracker[uid].append(now)
 
@@ -350,17 +492,35 @@ async def on_message(message):
             spam_tracker[uid].clear()
             try:
                 await message.delete()
-                await message.channel.send(
-                    f"⚠️ {message.author.mention}, slow down! Spamming is not allowed.",
-                    delete_after=5
-                )
             except discord.Forbidden:
                 pass
+            try:
+                until = discord.utils.utcnow() + datetime.timedelta(seconds=SPAM_TIMEOUT_SECONDS)
+                await member.timeout(until, reason="Auto-Mod: Spamming (1 Hour Timeout) | Safi Guard")
+                await message.channel.send(
+                    f"⏳ {member.mention} has been given a **1 hour timeout** for spamming."
+                )
+                await log_event(
+                    message.guild,
+                    "⏳ SPAM AUTO-TIMEOUT (1 HOUR)",
+                    f"**User:** {member.mention} (`{member.id}`)\n"
+                    f"**Channel:** {message.channel.mention}\n"
+                    f"**Duration:** `1 Hour (60 Minutes)`",
+                    color=0xa855f7
+                )
+            except discord.Forbidden:
+                await log_event(
+                    message.guild,
+                    "⚠️ MISSING TIMEOUT PERMISSION",
+                    f"Spam detected from {member.mention}, but I lack `Moderate Members` permission or role hierarchy.",
+                    color=0xf59e0b
+                )
+            return
 
     await bot.process_commands(message)
 
 # ==========================================================
-#   4. COMMANDS (!about, !lockdown, !unlock)
+#   5. MODERATION & INFO COMMANDS
 # ==========================================================
 @bot.command(aliases=["info", "security", "help"])
 async def about(ctx):
@@ -369,18 +529,76 @@ async def about(ctx):
     minutes, seconds = divmod(rem, 60)
 
     embed = discord.Embed(
-        title="🛡️ Safi Guard • Security Overview",
-        description="Automated anti-nuke, anti-spam, and emergency channel control system.",
+        title="🛡️ Safi Guard • Security & Auto-Mod System",
+        description="Automated 24/7 protection against nukers, spammers, abusive language, and malicious links.",
         color=0x22d3ee,
         timestamp=datetime.datetime.now(datetime.timezone.utc)
     )
-    embed.add_field(name="🚨 Anti-Nuke Policy", value=f"`{BAN_LIMIT}` Bans/Kicks in `{TIME_WINDOW}s` = **Auto-Ban**", inline=False)
+    embed.add_field(name="🚨 Anti-Nuke", value=f"`{BAN_LIMIT}` Bans/Kicks in `{TIME_WINDOW}s` = **Auto-Ban**", inline=False)
+    embed.add_field(name="⚠️ Gaali Rule", value="Warn #1 → Warn #2 → **Ban on #3**", inline=True)
+    embed.add_field(name="⏳ Spam Rule", value="**1 Hour Timeout**", inline=True)
+    embed.add_field(name="🏴‍☠️ Hack Links", value="**Instant Auto-Ban**", inline=True)
     embed.add_field(name="⏱️ Uptime", value=f"`{hours}h {minutes}m {seconds}s`", inline=True)
-    embed.add_field(name="🏓 Latency", value=f"`{round(bot.latency * 1000)}ms`", inline=True)
-    embed.add_field(name="🛠️ Commands", value="`!about`, `!lockdown`, `!unlock`", inline=True)
+    embed.add_field(name="🏓 Ping", value=f"`{round(bot.latency * 1000)}ms`", inline=True)
+    embed.add_field(name="🛠️ Mod Cmds", value="`!ban`, `!kick`, `!timeout`, `!lockdown`, `!unlock`", inline=False)
     embed.add_field(name="👨‍💻 Created By", value="**Safi_bluetick**", inline=False)
     embed.set_footer(text="⚡ Engineered & Designed by Safi_bluetick")
     await ctx.send(embed=embed)
+
+@bot.command()
+@commands.has_permissions(ban_members=True)
+async def ban(ctx, member: discord.Member, *, reason="Violated server rules"):
+    if member.id in (ctx.author.id, bot.user.id, ctx.guild.owner_id):
+        await ctx.send("❌ You cannot ban this user.")
+        return
+    try:
+        await member.ban(reason=f"{reason} | By {ctx.author} (Safi Guard)")
+        await ctx.send(f"🔨 **{member}** has been banned. Reason: `{reason}`")
+        await log_event(
+            ctx.guild,
+            "🔨 Member Banned",
+            f"**User:** {member.mention} (`{member.id}`)\n**Moderator:** {ctx.author.mention}\n**Reason:** `{reason}`",
+            0xef4444
+        )
+    except discord.Forbidden:
+        await ctx.send("❌ Missing permission or role hierarchy to ban this user.")
+
+@bot.command()
+@commands.has_permissions(kick_members=True)
+async def kick(ctx, member: discord.Member, *, reason="Violated server rules"):
+    if member.id in (ctx.author.id, bot.user.id, ctx.guild.owner_id):
+        await ctx.send("❌ You cannot kick this user.")
+        return
+    try:
+        await member.kick(reason=f"{reason} | By {ctx.author} (Safi Guard)")
+        await ctx.send(f"👢 **{member}** has been kicked. Reason: `{reason}`")
+        await log_event(
+            ctx.guild,
+            "👢 Member Kicked",
+            f"**User:** {member.mention} (`{member.id}`)\n**Moderator:** {ctx.author.mention}\n**Reason:** `{reason}`",
+            0xf59e0b
+        )
+    except discord.Forbidden:
+        await ctx.send("❌ Missing permission or role hierarchy to kick this user.")
+
+@bot.command()
+@commands.has_permissions(moderate_members=True)
+async def timeout(ctx, member: discord.Member, minutes: int = 60, *, reason="Timed out by moderator"):
+    if minutes <= 0 or minutes > 40320:
+        await ctx.send("❌ Minutes must be between `1` and `40320` (28 days).")
+        return
+    try:
+        until = discord.utils.utcnow() + datetime.timedelta(minutes=minutes)
+        await member.timeout(until, reason=f"{reason} | By {ctx.author} (Safi Guard)")
+        await ctx.send(f"⏳ **{member}** has been timed out for **`{minutes}` minute(s)**. Reason: `{reason}`")
+        await log_event(
+            ctx.guild,
+            "⏳ Member Timed Out",
+            f"**User:** {member.mention} (`{member.id}`)\n**Moderator:** {ctx.author.mention}\n**Duration:** `{minutes} min`\n**Reason:** `{reason}`",
+            0xa855f7
+        )
+    except discord.Forbidden:
+        await ctx.send("❌ Missing `Moderate Members` permission or role hierarchy.")
 
 @bot.command()
 @commands.has_permissions(manage_channels=True)
@@ -400,8 +618,17 @@ async def unlock(ctx):
     await ctx.send("🔓 **Channel Unlocked.** Normal chat resumed.")
     await log_event(ctx.guild, "🔓 Channel Unlocked", f"**Channel:** {ctx.channel.mention}\n**By:** {ctx.author.mention}", 0x10b981)
 
+@bot.event
+async def on_command_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        await ctx.send("❌ You don't have permission to use this command.")
+    elif isinstance(error, commands.MemberNotFound):
+        await ctx.send("❌ Member not found. Mention a valid user like `@user`.")
+    elif isinstance(error, commands.BadArgument):
+        await ctx.send("❌ Invalid argument. Check command format (e.g., `!timeout @user 60 spam`).")
+
 # ==========================================================
-#   5. STARTUP
+#   6. STARTUP
 # ==========================================================
 if __name__ == "__main__":
     print("🌐 Starting Keep-Alive Web Server...")
