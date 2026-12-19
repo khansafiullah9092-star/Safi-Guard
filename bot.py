@@ -51,10 +51,7 @@ DASHBOARD_HTML = """
             animation: gridScroll 20s linear infinite;
             z-index: 0;
         }
-        @keyframes gridScroll {
-            0% { transform: translate(0, 0); }
-            100% { transform: translate(-46px, -46px); }
-        }
+        @keyframes gridScroll { 0% { transform: translate(0, 0); } 100% { transform: translate(-46px, -46px); } }
         .neon-orb {
             position: fixed;
             border-radius: 50%;
@@ -66,10 +63,7 @@ DASHBOARD_HTML = """
         .orb-cyan { width: 380px; height: 380px; background: #00f5ff; top: 4%; left: 6%; }
         .orb-pink { width: 400px; height: 400px; background: #d946ef; bottom: 5%; right: 6%; animation-delay: 2s; }
         .orb-gold { width: 280px; height: 280px; background: #f59e0b; top: 52%; left: 45%; animation-delay: 4s; }
-        @keyframes orbDrift {
-            0% { transform: translate(0, 0) scale(1); }
-            100% { transform: translate(28px, -30px) scale(1.16); }
-        }
+        @keyframes orbDrift { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(28px, -30px) scale(1.16); } }
         .neon-card {
             position: relative;
             z-index: 2;
@@ -79,20 +73,13 @@ DASHBOARD_HTML = """
             border-radius: 32px;
             background: rgba(6, 10, 22, 0.82);
             backdrop-filter: blur(26px);
-            -webkit-backdrop-filter: blur(26px);
             border: 1.5px solid rgba(0, 245, 255, 0.6);
-            box-shadow:
-                0 0 32px rgba(0, 245, 255, 0.28),
-                0 0 72px rgba(217, 70, 239, 0.22),
-                0 25px 80px rgba(0, 0, 0, 0.88);
+            box-shadow: 0 0 32px rgba(0, 245, 255, 0.28), 0 0 72px rgba(217, 70, 239, 0.22), 0 25px 80px rgba(0, 0, 0, 0.88);
             text-align: center;
             overflow: hidden;
             animation: cardNeonPulse 3.4s ease-in-out infinite alternate;
         }
-        @keyframes cardNeonPulse {
-            0% { border-color: rgba(0, 245, 255, 0.55); }
-            100% { border-color: rgba(217, 70, 239, 0.85); }
-        }
+        @keyframes cardNeonPulse { 0% { border-color: rgba(0, 245, 255, 0.55); } 100% { border-color: rgba(217, 70, 239, 0.85); } }
         .laser-sweep {
             position: absolute;
             left: -25%;
@@ -104,7 +91,6 @@ DASHBOARD_HTML = """
         }
         @keyframes laserMove { 0% { top: -25%; } 100% { top: 120%; } }
         .neon-emblem {
-            position: relative;
             width: 96px;
             height: 96px;
             margin: 0 auto 1.25rem;
@@ -117,7 +103,7 @@ DASHBOARD_HTML = """
             box-shadow: 0 0 24px rgba(0, 245, 255, 0.7), inset 0 0 22px rgba(217, 70, 239, 0.45);
             animation: emblemHover 2.6s ease-in-out infinite;
         }
-        .neon-emblem span { font-size: 2.8rem; filter: drop-shadow(0 0 14px rgba(0, 245, 255, 0.95)); }
+        .neon-emblem span { font-size: 2.8rem; }
         @keyframes emblemHover { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-8px) scale(1.07); } }
         .neon-title {
             font-size: 2.3rem;
@@ -140,7 +126,6 @@ DASHBOARD_HTML = """
             border-radius: 999px;
             background: rgba(16, 185, 129, 0.16);
             border: 1.5px solid #34d399;
-            box-shadow: 0 0 24px rgba(52, 211, 153, 0.45);
             color: #6ee7b7;
             font-size: 0.8rem;
             font-weight: 800;
@@ -151,28 +136,16 @@ DASHBOARD_HTML = """
             height: 9px;
             border-radius: 50%;
             background: #34d399;
-            box-shadow: 0 0 12px #34d399, 0 0 26px #34d399;
+            box-shadow: 0 0 12px #34d399;
             animation: dotGlow 1.15s infinite;
         }
         @keyframes dotGlow { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.5); opacity: 0.4; } }
-        .stats-row {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 12px;
-            margin-top: 1.7rem;
-        }
-        .stat-box {
-            background: rgba(3, 7, 18, 0.85);
-            border: 1px solid rgba(0, 245, 255, 0.3);
-            border-radius: 18px;
-            padding: 14px 6px;
-            transition: transform 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease;
-        }
-        .stat-box:hover { transform: translateY(-5px); border-color: #00f5ff; box-shadow: 0 0 22px rgba(0, 245, 255, 0.4); }
+        .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 1.7rem; }
+        .stat-box { background: rgba(3, 7, 18, 0.85); border: 1px solid rgba(0, 245, 255, 0.3); border-radius: 18px; padding: 14px 6px; }
         .stat-k { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.8px; color: #94a3b8; }
         .stat-v { margin-top: 6px; font-size: 0.94rem; font-weight: 800; }
         .footer-bar { margin-top: 1.8rem; padding-top: 1.2rem; border-top: 1px solid rgba(148, 163, 184, 0.18); font-size: 0.88rem; color: #cbd5e1; }
-        .neon-creator { color: #00f5ff; font-weight: 800; text-shadow: 0 0 12px rgba(0, 245, 255, 0.9), 0 0 24px rgba(217, 70, 239, 0.6); }
+        .neon-creator { color: #00f5ff; font-weight: 800; }
         @media (max-width: 520px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
     </style>
 </head>
@@ -181,26 +154,20 @@ DASHBOARD_HTML = """
     <div class="neon-orb orb-cyan"></div>
     <div class="neon-orb orb-pink"></div>
     <div class="neon-orb orb-gold"></div>
-
     <div class="neon-card">
         <div class="laser-sweep"></div>
         <div class="neon-emblem"><span>🛡️</span></div>
         <div class="neon-title">SAFI GUARD</div>
-        <p class="subtext">AI Gaming Trivia • Neon Role Shop • Wallet Economy • Smart Guard</p>
+        <p class="subtext">AI Gaming Trivia • Neon Role Shop • Daily +50 Coins • Smart Guard</p>
         <div class="online-tag"><span class="neon-dot"></span> NEON CORE ONLINE</div>
-
         <div class="stats-row">
             <div class="stat-box"><div class="stat-k">Per Msg</div><div class="stat-v" style="color:#fbbf24;">+20 Coins</div></div>
-            <div class="stat-box"><div class="stat-k">Role Shop</div><div class="stat-v" style="color:#e879f9;">400 – 18K</div></div>
+            <div class="stat-box"><div class="stat-k">Daily 24H</div><div class="stat-v" style="color:#34d399;">+50 Coins</div></div>
             <div class="stat-box"><div class="stat-k">AI Trivia</div><div class="stat-v" style="color:#00f5ff;">Gaming 2H</div></div>
-            <div class="stat-box"><div class="stat-k">Uptime</div><div class="stat-v" id="uptime" style="color:#34d399;">00:00:00</div></div>
+            <div class="stat-box"><div class="stat-k">Uptime</div><div class="stat-v" id="uptime" style="color:#e879f9;">00:00:00</div></div>
         </div>
-
-        <div class="footer-bar">
-            Engineered with precision by <span class="neon-creator">Safi Guard</span> ⚡
-        </div>
+        <div class="footer-bar">Engineered with precision by <span class="neon-creator">Safi Guard</span> ⚡</div>
     </div>
-
     <script>
         const bootSec = Math.floor(Date.now() / 1000);
         function refreshClock() {
@@ -244,6 +211,8 @@ question_channels: set[int] = set()
 asked_questions_history: dict[int, list[str]] = defaultdict(list)
 user_levels: dict[tuple[int, int], int] = defaultdict(lambda: 1)
 wallet_balances: dict[tuple[int, int], int] = {}
+last_daily_bonus: dict[tuple[int, int], float] = {}
+custom_shop_roles: dict[int, list[dict]] = defaultdict(list)
 active_questions: dict[int, dict] = {}
 msg_coin_cooldown: dict[tuple[int, int], float] = {}
 nuke_tracker: dict[int, list[float]] = defaultdict(list)
@@ -259,6 +228,8 @@ def save_persistent_data():
         "asked_questions": {str(k): v[-30:] for k, v in asked_questions_history.items()},
         "levels": {f"{g}:{u}": l for (g, u), l in user_levels.items()},
         "wallets": {f"{g}:{u}": b for (g, u), b in wallet_balances.items()},
+        "daily_bonus": {f"{g}:{u}": ts for (g, u), ts in last_daily_bonus.items()},
+        "custom_shop_roles": {str(k): v for k, v in custom_shop_roles.items()},
     }
     try:
         with open(DATA_FILE, "w", encoding="utf-8") as f:
@@ -289,6 +260,11 @@ def load_persistent_data():
         for pair, bal in data.get("wallets", {}).items():
             g_str, u_str = pair.split(":", 1)
             wallet_balances[(int(g_str), int(u_str))] = int(bal)
+        for pair, ts in data.get("daily_bonus", {}).items():
+            g_str, u_str = pair.split(":", 1)
+            last_daily_bonus[(int(g_str), int(u_str))] = float(ts)
+        for k, v in data.get("custom_shop_roles", {}).items():
+            custom_shop_roles[int(k)] = list(v)
     except Exception as exc:
         print(f"⚠️ Failed loading data: {exc}")
 
@@ -379,7 +355,7 @@ async def gemini_generate_gaming_question(guild_id: int, recent_questions: list[
         "Return strictly JSON with keys:\n"
         "- 'category': short label (e.g., 'Minecraft', 'Vectaria.io', 'Game Streamers')\n"
         "- 'question': the question text\n"
-        "- 'answer': concise factual answer"
+        "- 'answer': concise factual answer (1 to 3 words ideal)"
     )
     raw = await call_gemini_async(
         prompt,
@@ -402,13 +378,35 @@ async def gemini_generate_gaming_question(guild_id: int, recent_questions: list[
     return None, None, None
 
 
+def _normalize_text(text: str) -> str:
+    return re.sub(r"[^a-z0-9\s]", "", text.lower()).strip()
+
+
+def local_answer_match(expected: str, guess: str) -> bool:
+    exp_n = _normalize_text(expected)
+    gus_n = _normalize_text(guess)
+    if not exp_n or not gus_n:
+        return False
+    if exp_n == gus_n:
+        return True
+    if len(exp_n) >= 3 and re.search(rf"\b{re.escape(exp_n)}\b", gus_n):
+        return True
+    if difflib.SequenceMatcher(None, exp_n, gus_n).ratio() >= 0.86:
+        return True
+    return False
+
+
 async def gemini_judge_answer(question: str, expected_answer: str, user_guess: str, guild_id: int) -> tuple[bool, str]:
+    # Fast exact/fuzzy match first so obvious right answers always work immediately
+    if local_answer_match(expected_answer, user_guess):
+        return True, f"Exact match with **{expected_answer}**!"
+
     prompt = (
         f"Trivia Question: {question}\n"
         f"Reference Correct Answer: {expected_answer}\n"
         f"Player's Guess: {user_guess}\n\n"
         "Strictly judge whether the player's guess is factually CORRECT.\n"
-        "Do NOT mark wrong, vague, or unrelated answers as correct. Minor spelling typos are okay only if the intent clearly matches.\n"
+        "Minor spelling typos are okay only if the intent clearly matches.\n"
         "Return strictly JSON with keys 'correct' (boolean true or false) and 'reason' (short 1-line explanation)."
     )
     raw = await call_gemini_async(
@@ -426,8 +424,8 @@ async def gemini_judge_answer(question: str, expected_answer: str, user_guess: s
             reason = str(parsed.get("reason", "")).strip()[:160]
             return is_ok, reason
         except Exception as exc:
-            return False, f"Parse error: {exc}"
-    return False, "AI judge unavailable or API key missing."
+            return False, f"Could not parse AI verdict ({exc})."
+    return False, "AI judge unavailable right now."
 
 
 # ==========================================================
@@ -449,13 +447,16 @@ EVERYONE_TIMEOUT_SECONDS = 3600
 QUESTION_INTERVAL_SECONDS = 7200  # 2 Hours
 
 COINS_PER_MESSAGE = 20
+DAILY_BONUS_COINS = 50
+DAILY_BONUS_SECONDS = 86400  # 24 Hours
 OWNER_START_COINS = 8_000_000_000  # 8 Billion Coins
 CUSTOM_ROLE_PRICE = 18_000
+DEFAULT_ADDED_ROLE_PRICE = 1000
 
 env_log_id = os.getenv("LOG_CHANNEL_ID", "0").strip()
 DEFAULT_LOG_CHANNEL_ID = int(env_log_id) if env_log_id.isdigit() else 0
 
-ROLE_SHOP_ITEMS = [
+BASE_ROLE_SHOP_ITEMS = [
     {"id": "rookie",   "name": "✦ ᴠᴇᴄᴛᴀʀɪᴀ ʀᴏᴏᴋɪᴇ",  "price": 400,               "color": 0x38bdf8, "emoji": "✦"},
     {"id": "builder",  "name": "◈ ʙʟᴏᴄᴋ ʙᴜɪʟᴅᴇʀ",    "price": 900,               "color": 0x34d399, "emoji": "◈"},
     {"id": "pvp",      "name": "⚔ ᴘᴠᴘ ᴄʜᴀʟʟᴇɴɢᴇʀ",   "price": 1800,              "color": 0xf97316, "emoji": "⚔"},
@@ -474,6 +475,7 @@ COMMAND_USAGE = {
     "wallet": ("!wallet [@user]", "Check wallet coin balance.", "Public"),
     "leaderboard": ("!leaderboard", "Show top coin wallets & levels.", "Public"),
     "send": ("!send @user <amount>", "Transfer coins from Owner's balance to a player.", "Owner"),
+    "add_role": ("!add_role <Role name> <color code>", "Create & add a role to the shop & server.", "Owner"),
     "shop_active": ("!shop_active", "Activate the Neon Vectaria Role Shop in this channel.", "Owner"),
     "clear": ("!clear <amount>", "Bulk-delete 1–100 messages.", "Staff"),
     "ban": ("!ban @user [reason]", "Ban a member from the server.", "Staff"),
@@ -492,8 +494,12 @@ COMMAND_USAGE = {
 PRESENCES = [
     discord.Activity(type=discord.ActivityType.watching, name="⚡ Safi Guard • !shop_active | !help"),
     discord.Activity(type=discord.ActivityType.playing, name="🎮 Minecraft • Vectaria.io Trivia"),
-    discord.Activity(type=discord.ActivityType.listening, name="🪙 +20 Coins/Msg • Neon Core"),
+    discord.Activity(type=discord.ActivityType.listening, name="🎁 Daily +50 • +20/Msg Coins"),
 ]
+
+
+def get_shop_items(guild_id: int) -> list[dict]:
+    return BASE_ROLE_SHOP_ITEMS + custom_shop_roles.get(guild_id, [])
 
 
 def is_owner_or_staff(member: discord.Member, guild: discord.Guild) -> bool:
@@ -561,7 +567,7 @@ def neon_embed(title: str, description: str = "", color: int = 0x00F5FF, target_
     if target_user is not None:
         embed.set_thumbnail(url=target_user.display_avatar.url)
         embed.set_author(name=f"{target_user.display_name}", icon_url=target_user.display_avatar.url)
-    embed.set_footer(text="⚡ Safi Guard Neon Core • AI Security & Economy")
+    embed.set_footer(text="⚡ SAFI GUARD NEON CORE • AI Trivia • Shop • Daily Rewards")
     return embed
 
 
@@ -590,13 +596,15 @@ async def send_levelup_notification(guild: discord.Guild, member: discord.Member
     if target_ch:
         embed = neon_embed(
             "⚡ LEVEL UP UNLOCKED!",
-            f"{member.mention} cracked the AI Gaming Challenge and leveled up!",
+            f"╭───────────────────────╮\n"
+            f"🎉 {member.mention} crushed the AI Trivia!\n"
+            f"╰───────────────────────╯",
             color=0x34D399,
             target_user=member,
         )
         embed.add_field(name="👤 Player", value=member.mention, inline=True)
-        embed.add_field(name="🌟 New Level", value=f"**Level {new_level}**", inline=True)
-        embed.add_field(name="🪙 Bonus Coins", value="**+150 Coins**", inline=True)
+        embed.add_field(name="🌟 New Level", value=f"**`Level {new_level}`**", inline=True)
+        embed.add_field(name="🪙 Bonus Coins", value="**`+150 Coins`**", inline=True)
         try:
             await target_ch.send(embed=embed)
         except discord.Forbidden:
@@ -628,11 +636,16 @@ async def post_hard_question(channel: discord.TextChannel):
 
     embed = neon_embed(
         f"🎮 AI GAMING TRIVIA • {category.upper()}",
-        f"**{q_text}**\n\n*AI strictly judges every answer! First correct answer wins **+1 Level** & **+150 Coins**.*",
+        f"┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n"
+        f"**{q_text}**\n"
+        f"┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛\n\n"
+        f"💬 *Type your answer directly in chat!*\n"
+        f"🏆 **Reward:** `Level +1` & **`+150 Coins`**",
         color=0xD946EF,
     )
-    embed.add_field(name="⏱️ Schedule", value="Every 2 Hours", inline=True)
-    embed.add_field(name="🧠 Judge", value="Gemini AI Live", inline=True)
+    embed.add_field(name="⏱️ Interval", value="`Every 2 Hours`", inline=True)
+    embed.add_field(name="🧠 Judge", value="`Exact + Gemini AI`", inline=True)
+    embed.add_field(name="📌 Status", value="`OPEN`", inline=True)
     q_msg = await channel.send(embed=embed)
 
     active_questions[channel.id] = {
@@ -720,8 +733,9 @@ class CustomRoleModal(discord.ui.Modal, title="👑 Create Your Custom Role"):
 class RoleShopButton(discord.ui.Button):
     def __init__(self, item: dict):
         style = discord.ButtonStyle.success if item["id"] == "custom" else discord.ButtonStyle.primary
+        short_label = f"{item['emoji']} {item['price']:,}"
         super().__init__(
-            label=f"{item['emoji']} {item['price']:,} Coins",
+            label=short_label[:80],
             style=style,
             custom_id=f"shop_buy_{item['id']}",
         )
@@ -795,9 +809,10 @@ class RoleShopButton(discord.ui.Button):
 
 
 class RoleShopView(discord.ui.View):
-    def __init__(self):
+    def __init__(self, guild_id: int | None = None):
         super().__init__(timeout=None)
-        for item in ROLE_SHOP_ITEMS:
+        items = get_shop_items(guild_id) if guild_id else BASE_ROLE_SHOP_ITEMS
+        for item in items[:25]:
             self.add_item(RoleShopButton(item))
 
 
@@ -948,7 +963,7 @@ async def timeout_member(message: discord.Message, member: discord.Member, durat
 
 
 # ==========================================================
-#   8. MESSAGE LISTENER (+20 COINS, STRICT AI TRIVIA, TIMEOUTS)
+#   8. MESSAGE LISTENER (+20 COINS, +50 DAILY 24H, AI TRIVIA)
 # ==========================================================
 @bot.event
 async def on_message(message):
@@ -961,50 +976,74 @@ async def on_message(message):
     if not content:
         return
 
-    # 1) Award +20 coins per active message (non-command, short anti-spam cooldown)
+    now = time.time()
+    ckey = (message.guild.id, member.id)
+
+    # 1) Daily 24-Hour Active Bonus (+50 Coins)
+    last_ts = last_daily_bonus.get(ckey, 0.0)
+    if now - last_ts >= DAILY_BONUS_SECONDS:
+        last_daily_bonus[ckey] = now
+        add_coins(message.guild, member.id, DAILY_BONUS_COINS, persist=True)
+        try:
+            daily_embed = neon_embed(
+                "🎁 DAILY 24H BONUS CLAIMED!",
+                f"{member.mention} earned **`+{DAILY_BONUS_COINS} Coins`** for staying active today!\n"
+                f"**New Balance:** **`{format_coins(get_balance(message.guild, member.id))}` Coins**",
+                color=0x34D399,
+                target_user=member,
+            )
+            await message.channel.send(embed=daily_embed, delete_after=12)
+        except discord.Forbidden:
+            pass
+
+    # 2) Award +20 coins per active message (non-command, 2s cooldown)
     if not content.startswith("!"):
-        now = time.time()
-        ckey = (message.guild.id, member.id)
         if now - msg_coin_cooldown.get(ckey, 0) >= 2.0:
             add_coins(message.guild, member.id, COINS_PER_MESSAGE, persist=False)
             msg_coin_cooldown[ckey] = now
 
-    # 2) Strict AI Gaming Trivia Judging
+    # 3) Trivia Answer Judging (Exact/Fuzzy + Gemini AI)
     q_state = active_questions.get(message.channel.id)
     if q_state and not q_state["solved"] and not content.startswith("!"):
-        if not get_guild_api_key(message.guild.id):
-            await message.reply("⚠️ Connect Gemini API with **`!api <KEY>`** so AI can judge answers.")
-        else:
-            is_correct, judge_reason = await gemini_judge_answer(
-                q_state["question"], q_state["answer"], content, message.guild.id
-            )
-            if is_correct:
-                q_state["solved"] = True
-                try:
-                    q_msg = await message.channel.fetch_message(q_state["message_id"])
-                    await q_msg.delete()
-                except Exception:
-                    pass
-
-                user_levels[(message.guild.id, member.id)] += 1
-                add_coins(message.guild, member.id, 150, persist=True)
-                new_lvl = user_levels[(message.guild.id, member.id)]
-                win_embed = neon_embed(
-                    "✅ CORRECT ANSWER!",
-                    f"{member.mention} nailed the **{q_state['category']}** question!\n"
-                    f"**AI Judge Note:** {judge_reason}\n"
-                    f"**Rewards:** `Level {new_lvl}` & **`+150 Coins`** 🏆",
+        is_correct, judge_reason = await gemini_judge_answer(
+            q_state["question"], q_state["answer"], content, message.guild.id
+        )
+        if is_correct:
+            q_state["solved"] = True
+            try:
+                q_msg = await message.channel.fetch_message(q_state["message_id"])
+                solved_embed = neon_embed(
+                    f"✅ SOLVED • {q_state['category'].upper()}",
+                    f"**Question:** {q_state['question']}\n"
+                    f"**Answer:** `{q_state['answer']}`\n"
+                    f"**Winner:** {member.mention}",
                     color=0x34D399,
                     target_user=member,
                 )
-                await message.reply(embed=win_embed)
-                await send_levelup_notification(message.guild, member, new_lvl, fallback_channel=message.channel)
+                await q_msg.edit(embed=solved_embed)
+            except Exception:
+                pass
 
-    # 3) Moderation Rules:
-    # - Staff / Owner exempt from @everyone & spam timeout
-    # - Replying to Owner or Staff exempt from spam timeout
-    # - Non-staff using @everyone -> Timeout
-    # - Spamming -> Timeout
+            user_levels[(message.guild.id, member.id)] += 1
+            add_coins(message.guild, member.id, 150, persist=True)
+            new_lvl = user_levels[(message.guild.id, member.id)]
+            win_embed = neon_embed(
+                "🏆 CORRECT ANSWER!",
+                f"{member.mention} nailed the **{q_state['category']}** question!\n"
+                f"**Judge Note:** {judge_reason}\n"
+                f"**Rewards:** `Level {new_lvl}` & **`+150 Coins`** ⚡",
+                color=0x34D399,
+                target_user=member,
+            )
+            await message.reply(embed=win_embed)
+            await send_levelup_notification(message.guild, member, new_lvl, fallback_channel=message.channel)
+        else:
+            try:
+                await message.add_reaction("❌")
+            except Exception:
+                pass
+
+    # 4) Moderation Rules
     if not is_owner_or_staff(member, message.guild):
         if message.mention_everyone or "@everyone" in content.lower():
             await timeout_member(
@@ -1017,7 +1056,6 @@ async def on_message(message):
             return
 
         if not await is_replying_to_owner_or_staff(message):
-            now = time.time()
             spam_tracker[member.id] = [t for t in spam_tracker[member.id] if now - t < SPAM_WINDOW]
             spam_tracker[member.id].append(now)
             if len(spam_tracker[member.id]) >= SPAM_LIMIT:
@@ -1035,7 +1073,7 @@ async def on_message(message):
 
 
 # ==========================================================
-#   9. COMMANDS (SHOP, WALLET, AI, GAMES, MODERATION)
+#   9. COMMANDS (SHOP, ADD_ROLE, WALLET, AI, GAMES, MOD)
 # ==========================================================
 def is_server_owner():
     async def predicate(ctx):
@@ -1049,27 +1087,97 @@ def is_server_owner():
     return commands.check(predicate)
 
 
+@bot.command(name="add_role")
+@is_server_owner()
+async def add_role(ctx, *, raw_args: str = None):
+    """Usage: !add_role <Role name> <hex color> [optional price]"""
+    if not raw_args:
+        await ctx.send("❌ Usage: **`!add_role <Role name> <#hexcolor>`**\nExample: `!add_role Cyber King #00f5ff`")
+        return
+
+    tokens = raw_args.strip().split()
+    price = DEFAULT_ADDED_ROLE_PRICE
+    color_hex = "#00f5ff"
+
+    # Parse optional trailing price
+    if len(tokens) >= 2 and tokens[-1].isdigit():
+        price = max(1, int(tokens.pop()))
+
+    # Parse trailing hex color code
+    if tokens and re.fullmatch(r"#?[0-9a-fA-F]{6}", tokens[-1]):
+        color_hex = tokens.pop()
+    else:
+        await ctx.send("❌ Please include a valid 6-digit hex color code at the end!\nExample: `!add_role Cyber King #00f5ff`")
+        return
+
+    role_name = " ".join(tokens).strip()
+    if not role_name:
+        await ctx.send("❌ Please provide a role name!\nExample: `!add_role Cyber King #00f5ff`")
+        return
+
+    color_int = int(color_hex.lstrip("#"), 16)
+    clean_hex = f"#{color_hex.lstrip('#').upper()}"
+
+    try:
+        existing_role = discord.utils.get(ctx.guild.roles, name=role_name)
+        if not existing_role:
+            existing_role = await ctx.guild.create_role(
+                name=role_name,
+                color=discord.Color(color_int),
+                reason=f"Added to Neon Shop by {ctx.author} | Safi Guard",
+            )
+        else:
+            await existing_role.edit(color=discord.Color(color_int), reason="Updated color via !add_role")
+
+        role_id = f"custom_{int(time.time())}"
+        custom_shop_roles[ctx.guild.id].append({
+            "id": role_id,
+            "name": role_name,
+            "price": price,
+            "color": color_int,
+            "emoji": "💎",
+        })
+        save_persistent_data()
+
+        embed = neon_embed(
+            "✨ New Role Added to Shop!",
+            f"**Role:** {existing_role.mention}\n"
+            f"**Color:** `{clean_hex}`\n"
+            f"**Shop Price:** **`{format_coins(price)}` Coins**\n\n"
+            f"Run **`!shop_active`** to display the updated Neon Role Shop!",
+            color=color_int,
+            target_user=ctx.author,
+        )
+        await ctx.send(embed=embed)
+    except discord.Forbidden:
+        await ctx.send("❌ Missing `Manage Roles` permission or bot role hierarchy is too low.")
+
+
 @bot.command(name="shop_active")
 @is_server_owner()
 async def shop_active(ctx):
+    items = get_shop_items(ctx.guild.id)
     lines = []
-    for item in ROLE_SHOP_ITEMS:
-        desc = " *(Create your own role name & hex color!)*" if item["id"] == "custom" else ""
+    for item in items:
+        desc = " *(Custom Name & Hex Color)*" if item["id"] == "custom" else ""
         lines.append(f"{item['emoji']} **{item['name']}** — **`{format_coins(item['price'])}`** Coins{desc}")
 
     embed = neon_embed(
         "🛍️ NEON VECTARIA ROLE SHOP",
-        "Earn **`+20 Coins`** for every active chat message and **`+150 Coins`** for winning AI Gaming Trivia!\n"
-        "Click any button below to buy a role immediately. Coins transfer straight to the Server Owner.\n\n"
+        "┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n"
+        "🪙 **`+20 Coins`** per chat message\n"
+        "🎁 **`+50 Coins`** daily every 24 hours\n"
+        "🏆 **`+150 Coins`** per Trivia Win\n"
+        "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛\n\n"
         + "\n".join(lines),
         color=0xD946EF,
     )
     embed.add_field(
-        name="💳 Your Wallet",
-        value="Run **`!wallet`** or **`!profile`** to check your coin balance anytime.",
+        name="💳 Quick Commands",
+        value="`!wallet` • `!profile` • `!leaderboard` • `!add_role <name> <#hex>`",
         inline=False,
     )
-    await ctx.send(embed=embed, view=RoleShopView())
+    await ctx.send(embed=embed, view=RoleShopView(ctx.guild.id))
 
 
 @bot.command(aliases=["bal", "coins"])
@@ -1078,7 +1186,7 @@ async def wallet(ctx, member: discord.Member = None):
     bal = get_balance(ctx.guild, target.id)
     embed = neon_embed(
         "🪙 Neon Wallet Balance",
-        f"**Member:** {target.mention}\n**Balance:** **`{format_coins(bal)}` Coins**",
+        f"**Member:** {target.mention}\n**Balance:** **`{format_coins(bal)}` Coins**\n*Daily 24H Bonus: `+{DAILY_BONUS_COINS}` Coins*",
         color=0xFBBF24,
         target_user=target,
     )
@@ -1096,12 +1204,14 @@ async def leaderboard(ctx):
     if not entries:
         await ctx.send(embed=neon_embed("🏆 Coin Leaderboard", "No member coin records yet. Start chatting to earn `+20 Coins/msg`!", 0xFBBF24, ctx.author))
         return
+    medals = ["🥇", "🥈", "🥉"]
     lines = []
     for idx, (uid, bal) in enumerate(entries[:10], 1):
+        badge = medals[idx - 1] if idx <= 3 else f"**{idx}.**"
         m = ctx.guild.get_member(uid)
         name = m.mention if m else f"`User {uid}`"
         lvl = user_levels[(ctx.guild.id, uid)]
-        lines.append(f"**{idx}.** {name} — **`{format_coins(bal)}`** Coins *(Lvl {lvl})*")
+        lines.append(f"{badge} {name} — **`{format_coins(bal)}`** Coins *(Lvl {lvl})*")
     await ctx.send(embed=neon_embed("🏆 Top Active Players", "\n".join(lines), 0xFBBF24, ctx.author))
 
 
@@ -1138,8 +1248,9 @@ async def profile(ctx, member: discord.Member = None):
     embed = neon_embed("🪪 Neon Player Profile", color=0xD946EF, target_user=target)
     embed.add_field(name="👤 Member", value=target.mention, inline=True)
     embed.add_field(name="🪙 Coins", value=f"**`{format_coins(bal)}`**", inline=True)
-    embed.add_field(name="🌟 Level", value=f"**Level {lvl}**", inline=True)
+    embed.add_field(name="🌟 Level", value=f"**`Level {lvl}`**", inline=True)
     embed.add_field(name="🆔 User ID", value=f"`{target.id}`", inline=True)
+    embed.add_field(name="🎁 Daily Bonus", value=f"`+{DAILY_BONUS_COINS} / 24h`", inline=True)
     await ctx.send(embed=embed)
 
 
@@ -1303,7 +1414,7 @@ async def ttt(ctx, opponent: discord.Member = None):
 
 @bot.command(name="help", aliases=["commands", "cmds"])
 async def help_cmd(ctx):
-    embed = neon_embed("📘 Safi Guard • Complete Command Guide", "Prefix: **`!`**", 0x00F5FF, ctx.author)
+    embed = neon_embed("📘 Safi Guard • Command Manual", "Prefix: **`!`**", 0x00F5FF, ctx.author)
     embed.add_field(name="👑 Owner Commands", value="\n".join(f"`{u}` — {d}" for u, d, r in COMMAND_USAGE.values() if r == "Owner"), inline=False)
     embed.add_field(name="🛠️ Staff Commands", value="\n".join(f"`{u}` — {d}" for u, d, r in COMMAND_USAGE.values() if r == "Staff"), inline=False)
     embed.add_field(name="🎮 Public & Economy Commands", value="\n".join(f"`{u}` — {d}" for u, d, r in COMMAND_USAGE.values() if r == "Public"), inline=False)
