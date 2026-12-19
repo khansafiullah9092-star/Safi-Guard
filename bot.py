@@ -1,3 +1,4 @@
+import asyncio
 import discord
 from discord.ext import commands, tasks
 from collections import defaultdict
@@ -228,7 +229,7 @@ def keep_alive():
     t.start()
 
 # ==========================================================
-#   2. GEMINI API CLIENT
+#   2. GEMINI API CLIENT (NON-BLOCKING THREAD SAFE)
 # ==========================================================
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 guild_gemini_keys: dict[int, str] = {}
@@ -238,7 +239,7 @@ def get_guild_api_key(guild_id: int | None) -> str:
         return guild_gemini_keys[guild_id]
     return os.getenv("GEMINI_API_KEY", "").strip()
 
-def call_gemini(
+def _call_gemini_sync(
     prompt: str,
     system_instruction: str = "",
     json_mode: bool = False,
@@ -248,7 +249,7 @@ def call_gemini(
 ):
     api_key = get_guild_api_key(guild_id)
     if not api_key:
-        return (None, "Gemini API key is not configured. Ask the server owner to run `!api <KEY>`.") if return_error else None
+        return (None, "Gemini API key not set. Run `!api <KEY>`.") if return_error else None
 
     raw_models = [GEMINI_MODEL, "gemini-3.5-flash-lite"]
     seen = set()
@@ -262,7 +263,7 @@ def call_gemini(
     payload = {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
-            "temperature": temperature if not json_mode else min(temperature, 0.4),
+            "temperature": temperature if not json_mode else min(temperature, 0.35),
             "maxOutputTokens": 320 if json_mode else 650,
         }
     }
@@ -276,7 +277,7 @@ def call_gemini(
         "x-goog-api-key": api_key,
     }
 
-    last_err = "Unknown Gemini API error"
+    last_err = "Unknown Gemini error"
     for model_name in ordered_models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
         try:
@@ -295,14 +296,19 @@ def call_gemini(
                 except Exception:
                     err_msg = resp.text[:180]
                 last_err = f"HTTP {resp.status_code} ({model_name}): {err_msg}"
+                print(f"⚠️ Gemini {last_err}")
                 if resp.status_code not in (404, 400):
                     break
         except Exception as e:
             last_err = f"Network error ({model_name}): {e}"
+            print(f"⚠️ {last_err}")
 
     return (None, last_err) if return_error else None
 
-def gemini_moderate_message(text: str, guild_id: int) -> dict:
+async def call_gemini_async(*args, **kwargs):
+    return await asyncio.to_thread(_call_gemini_sync, *args, **kwargs)
+
+async def gemini_moderate_message(text: str, guild_id: int) -> dict:
     sys_prompt = (
         "You are Safi Guard's moderation engine for a Discord server. "
         "Return strictly JSON with keys 'action' and 'reason'. "
@@ -310,7 +316,7 @@ def gemini_moderate_message(text: str, guild_id: int) -> dict:
         "'gaali' (profanity/slurs/abuse in English, Roman Urdu, or Hinglish), "
         "'spam' (flood/promo spam), or 'allow' (normal chat)."
     )
-    raw = call_gemini(f"Message:\n{text[:800]}", system_instruction=sys_prompt, json_mode=True, guild_id=guild_id, temperature=0.1)
+    raw = await call_gemini_async(f"Message:\n{text[:800]}", system_instruction=sys_prompt, json_mode=True, guild_id=guild_id, temperature=0.1)
     if raw:
         try:
             cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.IGNORECASE)
@@ -322,9 +328,9 @@ def gemini_moderate_message(text: str, guild_id: int) -> dict:
             pass
     return {"action": "allow", "reason": "Fallback"}
 
-def gemini_generate_gaming_question(guild_id: int, recent_questions: list[str]) -> tuple[str | None, str | None, str | None]:
-    topic = random.choice(["Minecraft", "Vectaria.io", "Famous Gaming YouTubers & Streamers (e.g., Technoblade, Dream, MrBeast Gaming, IShowSpeed, Ninja, PewDiePie)"])
-    avoid_block = "\n".join(f"- {q}" for q in recent_questions[-12:]) if recent_questions else "None yet."
+async def gemini_generate_gaming_question(guild_id: int, recent_questions: list[str]) -> tuple[str | None, str | None, str | None]:
+    topic = random.choice(["Minecraft", "Vectaria.io", "Famous Gaming YouTubers & Streamers"])
+    avoid_block = "\n".join(f"- {q}" for q in recent_questions[-15:]) if recent_questions else "None yet."
 
     prompt = (
         f"Create ONE fresh, interesting, challenging trivia question about: {topic}.\n"
@@ -334,7 +340,7 @@ def gemini_generate_gaming_question(guild_id: int, recent_questions: list[str]) 
         "- 'question': the question text\n"
         "- 'answer': concise factual answer"
     )
-    raw = call_gemini(
+    raw = await call_gemini_async(
         prompt,
         system_instruction="You are an expert gaming trivia host specializing in Minecraft, Vectaria.io, and gaming streamers.",
         json_mode=True,
@@ -354,16 +360,16 @@ def gemini_generate_gaming_question(guild_id: int, recent_questions: list[str]) 
             pass
     return None, None, None
 
-def gemini_judge_answer(question: str, expected_answer: str, user_guess: str, guild_id: int) -> tuple[bool, str]:
+async def gemini_judge_answer(question: str, expected_answer: str, user_guess: str, guild_id: int) -> tuple[bool, str]:
     prompt = (
         f"Trivia Question: {question}\n"
         f"Reference Correct Answer: {expected_answer}\n"
         f"Player's Guess: {user_guess}\n\n"
         "Strictly judge whether the player's guess is factually CORRECT.\n"
-        "Do NOT mark wrong, vague, or unrelated answers as correct. Allow minor spelling typos only if the intent clearly matches the exact answer.\n"
+        "Do NOT mark wrong, vague, or unrelated answers as correct. Allow minor spelling typos only if the intent clearly matches.\n"
         "Return strictly JSON with keys 'correct' (boolean true or false) and 'reason' (short 1-line explanation)."
     )
-    raw = call_gemini(
+    raw = await call_gemini_async(
         prompt,
         system_instruction="You are a strict, fair gaming trivia judge.",
         json_mode=True,
@@ -377,9 +383,9 @@ def gemini_judge_answer(question: str, expected_answer: str, user_guess: str, gu
             is_ok = bool(parsed.get("correct", False))
             reason = str(parsed.get("reason", "")).strip()[:160]
             return is_ok, reason
-        except Exception:
-            pass
-    return False, "Could not verify answer right now."
+        except Exception as e:
+            return False, f"Parse error: {e}"
+    return False, "AI judge unavailable or API key missing."
 
 # ==========================================================
 #   3. BOT CONFIG, WALLET SYSTEM & VECTARIA ROLE SHOP
@@ -420,7 +426,6 @@ nuke_tracker = defaultdict(list)
 spam_tracker = defaultdict(list)
 gaali_strikes = defaultdict(int)
 
-# Stylish Unicode-Font Vectaria Gamer Roles
 ROLE_SHOP_ITEMS = [
     {"id": "rookie",     "name": "✦ ᴠᴇᴄᴛᴀʀɪᴀ ʀᴏᴏᴋɪᴇ",  "price": 400,    "color": 0x38bdf8, "emoji": "✦"},
     {"id": "builder",    "name": "◈ ʙʟᴏᴄᴋ ʙᴜɪʟᴅᴇʀ",    "price": 900,    "color": 0x34d399, "emoji": "◈"},
@@ -543,9 +548,9 @@ async def post_hard_question(channel: discord.TextChannel):
         return
 
     recent = asked_questions_history[guild_id]
-    q_text, ans_text, category = gemini_generate_gaming_question(guild_id, recent)
+    q_text, ans_text, category = await gemini_generate_gaming_question(guild_id, recent)
     if not q_text or not ans_text:
-        await channel.send("⚠️ AI could not generate a trivia question right now. It will retry on the next cycle.")
+        await channel.send("⚠️ AI could not generate a trivia question right now. Try `!question_bot` again.")
         return
 
     asked_questions_history[guild_id].append(q_text)
@@ -616,7 +621,6 @@ class CustomRoleModal(discord.ui.Modal, title="👑 Create Your Custom Role"):
             )
             await buyer.add_roles(new_role, reason="Custom Role Shop Purchase")
 
-            # Deduct from buyer, transfer to Server Owner
             add_coins(guild, buyer.id, -CUSTOM_ROLE_PRICE)
             add_coins(guild, guild.owner_id, CUSTOM_ROLE_PRICE)
 
@@ -885,6 +889,10 @@ async def on_message(message):
     member = message.author
     content = (message.content or "").strip()
 
+    if not content:
+        print("⚠️ Received empty message.content — verify Message Content Intent is enabled in Discord Developer Portal!")
+        return
+
     # 1) Award +20 coins per active message (non-command, short anti-spam cooldown)
     if not content.startswith("!"):
         now = time.time()
@@ -896,8 +904,10 @@ async def on_message(message):
     # 2) Strict AI Gaming Trivia Judging
     q_state = active_questions.get(message.channel.id)
     if q_state and not q_state["solved"] and not content.startswith("!"):
-        if get_guild_api_key(message.guild.id):
-            is_correct, judge_reason = gemini_judge_answer(
+        if not get_guild_api_key(message.guild.id):
+            await message.reply("⚠️ Connect Gemini API with **`!api <KEY>`** so AI can judge answers.")
+        else:
+            is_correct, judge_reason = await gemini_judge_answer(
                 q_state["question"], q_state["answer"], content, message.guild.id
             )
             if is_correct:
@@ -945,7 +955,7 @@ async def on_message(message):
             return
 
         if get_guild_api_key(message.guild.id) and (URL_PATTERN.search(content) or len(content) >= 12):
-            verdict = gemini_moderate_message(content, message.guild.id)
+            verdict = await gemini_moderate_message(content, message.guild.id)
             if verdict["action"] == "hack_ban":
                 await apply_hack_ban(message, member, verdict["reason"])
                 return
@@ -1065,7 +1075,7 @@ async def ai_ask(ctx, *, question: str = None):
         await ctx.send("⚠️ Server owner must run `!api <KEY>` first.")
         return
     async with ctx.typing():
-        answer, err = call_gemini(question, system_instruction="You are Safi Guard AI built by Safi_bluetick. Answer concisely.", guild_id=ctx.guild.id, return_error=True)
+        answer, err = await call_gemini_async(question, system_instruction="You are Safi Guard AI built by Safi_bluetick. Answer concisely.", guild_id=ctx.guild.id, return_error=True)
     if not answer:
         await ctx.send(f"⚠️ AI Error: `{err}`")
         return
@@ -1093,7 +1103,6 @@ async def question_bot(ctx):
     await ctx.send(embed=neon_embed("🎮 AI Gaming Trivia Activated", f"Unique Minecraft, Vectaria.io & Streamer questions drop in {ctx.channel.mention} every 2 hours!", 0xd946ef, ctx.author))
     await post_hard_question(ctx.channel)
 
-# --- Interactive Tic-Tac-Toe ---
 WIN_COMBOS = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
 def check_ttt_winner(board):
     for a,b,c in WIN_COMBOS:
@@ -1170,7 +1179,6 @@ async def about(ctx):
     embed.add_field(name="🧠 AI", value=f"`{GEMINI_MODEL}`", inline=True)
     await ctx.send(embed=embed)
 
-# --- Moderation Commands ---
 @bot.command()
 @commands.has_permissions(manage_messages=True)
 async def clear(ctx, *args):
