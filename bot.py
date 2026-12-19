@@ -417,23 +417,24 @@ nuke_tracker = defaultdict(list)
 spam_tracker = defaultdict(list)
 gaali_strikes = defaultdict(int)
 
-# Command catalog used by !help and smart auto-suggest (!ab -> !about, etc.)
 COMMAND_USAGE = {
-    "about": ("!about", "Show bot status, uptime, ping, and security rules.", "Public"),
-    "help": ("!help", "Display the full command guide and usage examples.", "Public"),
-    "ai": ("!ai <question>", "Ask Gemini AI anything (e.g., `!ai who is elon musk`).", "Public"),
-    "ttt": ("!ttt [@user]", "Play Neon Tic-Tac-Toe solo against AI or vs a friend.", "Public"),
-    "profile": ("!profile [@user]", "View a player's profile card, avatar, and trivia level.", "Public"),
-    "clear": ("!clear <amount>", "Delete 1–100 recent messages in the channel (e.g., `!clear 12`).", "Staff"),
-    "ban": ("!ban @user [reason]", "Permanently ban a member from the server.", "Staff"),
+    "about": ("!about", "Show bot uptime, latency, active AI model, and status.", "Public"),
+    "help": ("!help", "Display the full command manual and usage guide.", "Public"),
+    "ai": ("!ai <question>", "Ask Gemini AI a question (e.g., `!ai who is elon musk`).", "Public"),
+    "ttt": ("!ttt [@user]", "Play Neon Tic-Tac-Toe solo vs AI or vs a friend.", "Public"),
+    "profile": ("!profile [@user]", "Inspect a member's avatar, level, and abuse strikes.", "Public"),
+    "clear": ("!clear <amount>", "Bulk-delete 1–100 messages in the channel (e.g., `!clear 12`).", "Staff"),
+    "ban": ("!ban @user [reason]", "Ban a member from the server.", "Staff"),
+    "unban": ("!unban <user_id_or_name> [reason]", "Unban a user by ID or username.", "Staff"),
+    "bans": ("!bans", "List currently banned users with IDs and reasons.", "Staff"),
     "kick": ("!kick @user [reason]", "Kick a member from the server.", "Staff"),
-    "timeout": ("!timeout @user [minutes] [reason]", "Timeout a member (default 60 min).", "Staff"),
+    "timeout": ("!timeout @user [minutes] [reason]", "Timeout a member (default 60 minutes).", "Staff"),
     "lockdown": ("!lockdown", "Lock the current channel for @everyone.", "Staff"),
     "unlock": ("!unlock", "Unlock the current channel for @everyone.", "Staff"),
     "api": ("!api <API_KEY>", "Connect the official Gemini API key for this server.", "Owner"),
-    "security": ("!security", "Set the current channel as the Security Logs channel.", "Owner"),
+    "security": ("!security", "Set the current channel as the exclusive Security Logs channel.", "Owner"),
     "lvlup": ("!lvlup", "Set the current channel for level-up notifications.", "Owner"),
-    "question_bot": ("!question_bot", "Start 2-hour hard trivia questions in this channel.", "Owner"),
+    "question_bot": ("!question_bot", "Start 2-hour hard trivia challenges in this channel.", "Owner"),
 }
 
 URL_PATTERN = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
@@ -479,12 +480,19 @@ def neon_embed(title: str, description: str = "", color: int = 0x00f5ff, target_
     return embed
 
 def get_security_channel(guild: discord.Guild):
+    """
+    Returns ONLY the designated security logs channel for the guild.
+    Falls back to LOG_CHANNEL_ID only if !security has not been set.
+    """
     if not guild:
         return None
     cid = security_log_channels.get(guild.id, DEFAULT_LOG_CHANNEL_ID)
     return guild.get_channel(cid) if cid else None
 
-async def log_event(guild: discord.Guild, title: str, desc: str, color: int = 0x00f5ff, target_user=None):
+async def send_security_log(guild: discord.Guild, title: str, desc: str, color: int = 0x00f5ff, target_user=None):
+    """
+    Sends security/moderation audit logs strictly to the security logs channel.
+    """
     ch = get_security_channel(guild)
     if ch:
         embed = neon_embed(title, desc, color=color, target_user=target_user)
@@ -630,7 +638,7 @@ async def process_nuke_action(guild, actor, action_type):
                 actor,
                 reason=f"Anti-Nuke: {BAN_LIMIT}+ {action_type}s in {TIME_WINDOW}s | Built by Safi_bluetick"
             )
-            await log_event(
+            await send_security_log(
                 guild,
                 "🚨 ANTI-NUKE AUTO-BAN TRIGGERED",
                 f"**User:** {actor.mention} (`{actor.id}`)\n"
@@ -641,7 +649,7 @@ async def process_nuke_action(guild, actor, action_type):
             )
             nuke_tracker[actor.id].clear()
         except discord.Forbidden:
-            await log_event(
+            await send_security_log(
                 guild,
                 "⚠️ ANTI-NUKE PERMISSION ALERT",
                 f"{actor.mention} crossed `{BAN_LIMIT}` {action_type}s, but role hierarchy prevents banning.",
@@ -686,7 +694,7 @@ async def apply_gaali_strike(message, member, reason="Abusive language"):
             target_user=member
         )
         await message.channel.send(embed=embed)
-        await log_event(
+        await send_security_log(
             message.guild,
             f"⚠️ ABUSE WARNING #{strikes}/{GAALI_BAN_STRIKES}",
             f"**User:** {member.mention} (`{member.id}`)\n**Channel:** {message.channel.mention}\n**Reason:** `{reason}`",
@@ -707,7 +715,7 @@ async def apply_gaali_strike(message, member, reason="Abusive language"):
                 target_user=member
             )
             await message.channel.send(embed=embed)
-            await log_event(
+            await send_security_log(
                 message.guild,
                 "🔨 3RD STRIKE AUTO-BAN",
                 f"**User:** {member.mention} (`{member.id}`)\n**Channel:** {message.channel.mention}\n**Action:** `BANNED AFTER 3 WARNINGS`",
@@ -715,7 +723,7 @@ async def apply_gaali_strike(message, member, reason="Abusive language"):
                 target_user=member
             )
         except discord.Forbidden:
-            await log_event(
+            await send_security_log(
                 message.guild,
                 "⚠️ MISSING BAN PERMISSION",
                 f"{member.mention} reached `{GAALI_BAN_STRIKES}` abuse strikes, but role hierarchy prevents banning.",
@@ -740,7 +748,7 @@ async def apply_hack_ban(message, member, reason="Hacking/malicious link"):
             target_user=member
         )
         await message.channel.send(embed=embed)
-        await log_event(
+        await send_security_log(
             message.guild,
             "🏴‍☠️ MALICIOUS LINK AUTO-BAN",
             f"**User:** {member.mention} (`{member.id}`)\n**Channel:** {message.channel.mention}\n**Reason:** `{reason}`",
@@ -748,7 +756,7 @@ async def apply_hack_ban(message, member, reason="Hacking/malicious link"):
             target_user=member
         )
     except discord.Forbidden:
-        await log_event(
+        await send_security_log(
             message.guild,
             "⚠️ MISSING BAN PERMISSION",
             f"Malicious link from {member.mention} detected, but role hierarchy prevents banning.",
@@ -763,7 +771,7 @@ async def apply_spam_timeout(message, member, reason="Spamming"):
         pass
     ok, diag = can_bot_moderate_member(message.guild, member)
     if not ok:
-        await log_event(message.guild, "⚠️ AUTO-TIMEOUT SKIPPED", f"{member.mention}: {diag}", color=0xf59e0b, target_user=member)
+        await send_security_log(message.guild, "⚠️ AUTO-TIMEOUT SKIPPED", f"{member.mention}: {diag}", color=0xf59e0b, target_user=member)
         return
     try:
         until = discord.utils.utcnow() + datetime.timedelta(seconds=SPAM_TIMEOUT_SECONDS)
@@ -775,7 +783,7 @@ async def apply_spam_timeout(message, member, reason="Spamming"):
             target_user=member
         )
         await message.channel.send(embed=embed)
-        await log_event(
+        await send_security_log(
             message.guild,
             "⏳ SPAM AUTO-TIMEOUT (1 HOUR)",
             f"**User:** {member.mention} (`{member.id}`)\n**Channel:** {message.channel.mention}\n**Duration:** `1 Hour (60 Minutes)`",
@@ -783,7 +791,7 @@ async def apply_spam_timeout(message, member, reason="Spamming"):
             target_user=member
         )
     except discord.Forbidden:
-        await log_event(
+        await send_security_log(
             message.guild,
             "⚠️ MISSING TIMEOUT PERMISSION",
             f"Spam from {member.mention} detected, but `Moderate Members` permission or role hierarchy is missing.",
@@ -917,7 +925,7 @@ async def set_api(ctx, *, raw_key: str = None):
         ),
         delete_after=10
     )
-    await log_event(
+    await send_security_log(
         ctx.guild,
         "🔑 Gemini API Configured",
         f"**Server Owner:** {ctx.author.mention}\n**Model:** `{GEMINI_MODEL}`\n**Status:** `CONNECTED`",
@@ -968,8 +976,9 @@ async def security(ctx):
     security_log_channels[ctx.guild.id] = ctx.channel.id
     await ctx.send(
         embed=neon_embed(
-            "🛡️ Security Logs Channel Set",
-            f"{ctx.channel.mention} is now designated as the **Security Logs** channel for **{ctx.guild.name}**.",
+            "🛡️ Security Logs Channel Assigned",
+            f"{ctx.channel.mention} is now the **exclusive Security Logs** channel for **{ctx.guild.name}**.\n"
+            f"All moderation and anti-nuke audit logs will be sent here only.",
             color=0x00f5ff,
             target_user=ctx.author
         )
@@ -981,7 +990,7 @@ async def lvlup(ctx):
     lvlup_channels[ctx.guild.id] = ctx.channel.id
     await ctx.send(
         embed=neon_embed(
-            "🌟 Level-Up Channel Set",
+            "🌟 Level-Up Channel Assigned",
             f"Profile level-up alerts will now be posted in {ctx.channel.mention}.",
             color=0x34d399,
             target_user=ctx.author
@@ -1134,7 +1143,7 @@ async def ttt(ctx, opponent: discord.Member = None):
 async def help_cmd(ctx):
     embed = neon_embed(
         "📘 Safi Guard • Complete Command Guide",
-        "Prefix: **`!`** • Type any partial command (like `!ab`) to get matching suggestions automatically.",
+        "Prefix: **`!`** • Type any partial command (like `!ab` or `!un`) for matching suggestions.",
         color=0x00f5ff,
         target_user=ctx.author
     )
@@ -1205,7 +1214,7 @@ async def clear(ctx, *args):
         embed=neon_embed("🧹 Messages Purged", f"Deleted **`{len(deleted)}`** message(s) by {ctx.author.mention}.", color=0x00f5ff, target_user=ctx.author),
         delete_after=6
     )
-    await log_event(
+    await send_security_log(
         ctx.guild,
         "🧹 Messages Purged",
         f"**Channel:** {ctx.channel.mention}\n**Staff:** {ctx.author.mention}\n**Deleted:** `{len(deleted)}` messages",
@@ -1224,7 +1233,7 @@ async def ban(ctx, member: discord.Member, *, reason="Violated server rules"):
         await member.ban(reason=f"{reason} | By {ctx.author} (Safi Guard)")
         embed = neon_embed("🔨 Member Banned", f"{member.mention} has been permanently banned.\n**Reason:** `{reason}`", color=0xef4444, target_user=member)
         await ctx.send(embed=embed)
-        await log_event(
+        await send_security_log(
             ctx.guild,
             "🔨 Member Banned",
             f"**User:** {member.mention} (`{member.id}`)\n**Moderator:** {ctx.author.mention}\n**Reason:** `{reason}`",
@@ -1233,6 +1242,106 @@ async def ban(ctx, member: discord.Member, *, reason="Violated server rules"):
         )
     except discord.Forbidden:
         await ctx.send("❌ Missing `Ban Members` permission or role hierarchy.")
+
+@bot.command()
+@commands.has_permissions(ban_members=True)
+async def unban(ctx, target: str, *, reason="Unbanned by staff"):
+    try:
+        bans = [entry async for entry in ctx.guild.bans()]
+    except discord.Forbidden:
+        await ctx.send(
+            embed=neon_embed(
+                "❌ Missing Permission",
+                "I need **Ban Members** permission to view and remove bans.",
+                color=0xef4444,
+                target_user=ctx.author
+            )
+        )
+        return
+
+    matched_entry = None
+    clean_target = target.strip().lstrip("<@!").rstrip(">").lower()
+
+    for entry in bans:
+        u = entry.user
+        if str(u.id) == clean_target or u.name.lower() == clean_target or str(u).lower() == clean_target:
+            matched_entry = entry
+            break
+
+    if not matched_entry:
+        await ctx.send(
+            embed=neon_embed(
+                "🔍 Banned User Not Found",
+                f"No banned user matching `{target}` was found.\nUse **`!bans`** to inspect banned users and IDs.",
+                color=0xf59e0b,
+                target_user=ctx.author
+            )
+        )
+        return
+
+    user_obj = matched_entry.user
+    try:
+        await ctx.guild.unban(user_obj, reason=f"{reason} | By {ctx.author} (Safi Guard)")
+        embed = neon_embed(
+            "🔓 Member Unbanned",
+            f"**{user_obj}** (`{user_obj.id}`) has been unbanned.\n**Reason:** `{reason}`",
+            color=0x34d399,
+            target_user=user_obj
+        )
+        await ctx.send(embed=embed)
+        await send_security_log(
+            ctx.guild,
+            "🔓 Member Unbanned",
+            f"**User:** {user_obj} (`{user_obj.id}`)\n**Moderator:** {ctx.author.mention}\n**Reason:** `{reason}`",
+            color=0x34d399,
+            target_user=user_obj
+        )
+    except discord.Forbidden:
+        await ctx.send("❌ Missing `Ban Members` permission or role hierarchy to unban this user.")
+
+@bot.command(name="bans", aliases=["banlist", "banned"])
+@commands.has_permissions(ban_members=True)
+async def ban_list(ctx):
+    try:
+        bans = [entry async for entry in ctx.guild.bans()]
+    except discord.Forbidden:
+        await ctx.send(
+            embed=neon_embed(
+                "❌ Missing Permission",
+                "I need **Ban Members** permission to read the ban list.",
+                color=0xef4444,
+                target_user=ctx.author
+            )
+        )
+        return
+
+    if not bans:
+        await ctx.send(
+            embed=neon_embed(
+                "🛡️ Banned Users List",
+                "There are currently **no banned users** in this server.",
+                color=0x34d399,
+                target_user=ctx.author
+            )
+        )
+        return
+
+    lines = []
+    for idx, entry in enumerate(bans[:15], start=1):
+        u = entry.user
+        reason_txt = entry.reason or "No reason specified"
+        if len(reason_txt) > 65:
+            reason_txt = reason_txt[:62] + "..."
+        lines.append(f"**{idx}.** `{u}` (`{u.id}`) — *{reason_txt}*")
+
+    extra_note = f"\n\n*Showing first 15 of {len(bans)} banned users.*" if len(bans) > 15 else ""
+    embed = neon_embed(
+        f"🔨 Banned Users ({len(bans)})",
+        "\n".join(lines) + extra_note + "\n\nUse **`!unban <ID or username>`** to lift a ban.",
+        color=0xef4444,
+        target_user=ctx.author
+    )
+    await ctx.send(embed=embed)
 
 @bot.command()
 @commands.has_permissions(kick_members=True)
@@ -1245,7 +1354,7 @@ async def kick(ctx, member: discord.Member, *, reason="Violated server rules"):
         await member.kick(reason=f"{reason} | By {ctx.author} (Safi Guard)")
         embed = neon_embed("👢 Member Kicked", f"{member.mention} has been kicked from the server.\n**Reason:** `{reason}`", color=0xf59e0b, target_user=member)
         await ctx.send(embed=embed)
-        await log_event(
+        await send_security_log(
             ctx.guild,
             "👢 Member Kicked",
             f"**User:** {member.mention} (`{member.id}`)\n**Moderator:** {ctx.author.mention}\n**Reason:** `{reason}`",
@@ -1275,7 +1384,7 @@ async def timeout(ctx, member: discord.Member, minutes: int = 60, *, reason="Tim
             target_user=member
         )
         await ctx.send(embed=embed)
-        await log_event(
+        await send_security_log(
             ctx.guild,
             "⏳ Member Timed Out",
             f"**User:** {member.mention} (`{member.id}`)\n**Moderator:** {ctx.author.mention}\n**Duration:** `{minutes} min`\n**Reason:** `{reason}`",
@@ -1295,7 +1404,7 @@ async def lockdown(ctx):
     overwrite.send_messages = False
     await ctx.channel.set_permissions(ctx.guild.default_role, overwrite=overwrite)
     await ctx.send(embed=neon_embed("🔒 Channel Locked", f"{ctx.channel.mention} is now in security lockdown.", color=0xf59e0b, target_user=ctx.author))
-    await log_event(ctx.guild, "🔒 Channel Lockdown", f"**Channel:** {ctx.channel.mention}\n**By:** {ctx.author.mention}", 0xf59e0b, target_user=ctx.author)
+    await send_security_log(ctx.guild, "🔒 Channel Lockdown", f"**Channel:** {ctx.channel.mention}\n**By:** {ctx.author.mention}", 0xf59e0b, target_user=ctx.author)
 
 @bot.command()
 @commands.has_permissions(manage_channels=True)
@@ -1304,7 +1413,7 @@ async def unlock(ctx):
     overwrite.send_messages = None
     await ctx.channel.set_permissions(ctx.guild.default_role, overwrite=overwrite)
     await ctx.send(embed=neon_embed("🔓 Channel Unlocked", f"Normal chat resumed in {ctx.channel.mention}.", color=0x10b981, target_user=ctx.author))
-    await log_event(ctx.guild, "🔓 Channel Unlocked", f"**Channel:** {ctx.channel.mention}\n**By:** {ctx.author.mention}", 0x10b981, target_user=ctx.author)
+    await send_security_log(ctx.guild, "🔓 Channel Unlocked", f"**Channel:** {ctx.channel.mention}\n**By:** {ctx.author.mention}", 0x10b981, target_user=ctx.author)
 
 # ==========================================================
 #   7. SMART COMMAND AUTO-SUGGEST (!ab -> !about, etc.)
@@ -1317,9 +1426,8 @@ async def on_command_error(ctx, error):
             return
 
         all_names = list(COMMAND_USAGE.keys())
-        # Match by prefix first (e.g., !ab -> !about), then fuzzy match
         prefix_matches = [name for name in all_names if name.startswith(raw_invoked)]
-        fuzzy_matches = difflib.get_close_matches(raw_invoked, all_names, n=5, cutoff=0.35)
+        fuzzy_matches = difflib.get_close_matches(raw_invoked, all_names, n=6, cutoff=0.35)
         suggestions = []
         for m in prefix_matches + fuzzy_matches:
             if m not in suggestions:
@@ -1328,8 +1436,8 @@ async def on_command_error(ctx, error):
         if suggestions:
             lines = [f"• `{COMMAND_USAGE[name][0]}` — {COMMAND_USAGE[name][1]}" for name in suggestions[:6]]
             embed = neon_embed(
-                f"🔎 Similar Commands for `!{raw_invoked}`",
-                "\n".join(lines) + "\n\n*Type `!help` to view the full command guide.*",
+                f"🔎 Matching Commands for `!{raw_invoked}`",
+                "\n".join(lines) + "\n\n*Type `!help` to view the full command manual.*",
                 color=0x00f5ff,
                 target_user=ctx.author
             )
@@ -1337,7 +1445,7 @@ async def on_command_error(ctx, error):
         else:
             embed = neon_embed(
                 "❓ Unknown Command",
-                f"`!{raw_invoked}` was not found. Type **`!help`** to see all available commands and usage.",
+                f"`!{raw_invoked}` was not found. Type **`!help`** to see all available commands.",
                 color=0xf59e0b,
                 target_user=ctx.author
             )
