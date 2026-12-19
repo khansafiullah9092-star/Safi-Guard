@@ -318,9 +318,9 @@ def _call_gemini_sync(
         return (None, "Gemini API key not set. Run `!api <KEY>`.") if return_error else None
 
     models_to_try = []
-    for m in [GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.0-flash"]:
+    for m in [GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite"]:
         clean_m = m.strip().removeprefix("models/")
-        if clean_m and clean_m not in models_to_try:
+        if clean_m and clean_m != "gemini-2.0-flash" and clean_m not in models_to_try:
             models_to_try.append(clean_m)
 
     payload = {
@@ -355,6 +355,7 @@ def _call_gemini_sync(
                 except Exception:
                     err_msg = resp.text[:180]
                 last_err = f"HTTP {resp.status_code} ({model_name}): {err_msg}"
+                print(f"⚠️ Gemini {last_err}")
                 if resp.status_code not in (404, 400):
                     break
         except Exception as exc:
@@ -454,13 +455,13 @@ env_log_id = os.getenv("LOG_CHANNEL_ID", "0").strip()
 DEFAULT_LOG_CHANNEL_ID = int(env_log_id) if env_log_id.isdigit() else 0
 
 ROLE_SHOP_ITEMS = [
-    {"id": "rookie",   "name": "✦ ᴠᴇᴄᴛᴀʀɪᴀ ʀᴏᴏᴋɪᴇ",  "price": 400,                "color": 0x38bdf8, "emoji": "✦"},
-    {"id": "builder",  "name": "◈ ʙʟᴏᴄᴋ ʙᴜɪʟᴅᴇʀ",    "price": 900,                "color": 0x34d399, "emoji": "◈"},
-    {"id": "pvp",      "name": "⚔ ᴘᴠᴘ ᴄʜᴀʟʟᴇɴɢᴇʀ",   "price": 1800,               "color": 0xf97316, "emoji": "⚔"},
-    {"id": "redstone", "name": "❖ ʀᴇᴅꜱᴛᴏɴᴇ ᴡɪᴢᴀʀᴅ",  "price": 3500,               "color": 0xef4444, "emoji": "❖"},
-    {"id": "elite",    "name": "♛ ꜱᴇʀᴠᴇʀ ᴇʟɪᴛᴇ",     "price": 6500,               "color": 0xa855f7, "emoji": "♛"},
-    {"id": "legend",   "name": "★ ᴀᴜʀᴀ ʟᴇɢᴇɴᴅ",      "price": 11000,              "color": 0xfbbf24, "emoji": "★"},
-    {"id": "custom",   "name": "👑 ᴄᴜꜱᴛᴏᴍ ʀᴏʟᴇ",     "price": CUSTOM_ROLE_PRICE,  "color": 0x00f5ff, "emoji": "👑"},
+    {"id": "rookie",   "name": "✦ ᴠᴇᴄᴛᴀʀɪᴀ ʀᴏᴏᴋɪᴇ",  "price": 400,               "color": 0x38bdf8, "emoji": "✦"},
+    {"id": "builder",  "name": "◈ ʙʟᴏᴄᴋ ʙᴜɪʟᴅᴇʀ",    "price": 900,               "color": 0x34d399, "emoji": "◈"},
+    {"id": "pvp",      "name": "⚔ ᴘᴠᴘ ᴄʜᴀʟʟᴇɴɢᴇʀ",   "price": 1800,              "color": 0xf97316, "emoji": "⚔"},
+    {"id": "redstone", "name": "❖ ʀᴇᴅꜱᴛᴏɴᴇ ᴡɪᴢᴀʀᴅ",  "price": 3500,              "color": 0xef4444, "emoji": "❖"},
+    {"id": "elite",    "name": "♛ ꜱᴇʀᴠᴇʀ ᴇʟɪᴛᴇ",     "price": 6500,              "color": 0xa855f7, "emoji": "♛"},
+    {"id": "legend",   "name": "★ ᴀᴜʀᴀ ʟᴇɢᴇɴᴅ",      "price": 11000,             "color": 0xfbbf24, "emoji": "★"},
+    {"id": "custom",   "name": "👑 ᴄᴜꜱᴛᴏᴍ ʀᴏʟᴇ",     "price": CUSTOM_ROLE_PRICE, "color": 0x00f5ff, "emoji": "👑"},
 ]
 
 COMMAND_USAGE = {
@@ -470,6 +471,7 @@ COMMAND_USAGE = {
     "ttt": ("!ttt [@user]", "Play Neon Tic-Tac-Toe vs AI or a friend.", "Public"),
     "profile": ("!profile [@user]", "View avatar, coins, and level.", "Public"),
     "wallet": ("!wallet [@user]", "Check wallet coin balance.", "Public"),
+    "leaderboard": ("!leaderboard", "Show top coin wallets & levels.", "Public"),
     "send": ("!send @user <amount>", "Transfer coins from Owner's balance to a player.", "Owner"),
     "shop_active": ("!shop_active", "Activate the Neon Vectaria Role Shop in this channel.", "Owner"),
     "clear": ("!clear <amount>", "Bulk-delete 1–100 messages.", "Staff"),
@@ -480,7 +482,7 @@ COMMAND_USAGE = {
     "timeout": ("!timeout @user [minutes] [reason]", "Timeout a member (default 60 min).", "Staff"),
     "lockdown": ("!lockdown", "Lock current channel for @everyone.", "Staff"),
     "unlock": ("!unlock", "Unlock current channel for @everyone.", "Staff"),
-    "api": ("!api <API_KEY>", "Connect the official Gemini API key.", "Owner"),
+    "api": ("!api <API_KEY>", "Connect the Gemini API key.", "Owner"),
     "security": ("!security", "Set exclusive Security Logs channel.", "Owner"),
     "lvlup": ("!lvlup", "Set channel for level-up alerts.", "Owner"),
     "question_bot": ("!question_bot", "Start 2-hour AI Gaming Trivia in this channel.", "Owner"),
@@ -548,7 +550,7 @@ def format_coins(n: int) -> str:
     return f"{n:,}"
 
 
-def neon_embed(title: str, description: str = "", color: int = 0x00f5ff, target_user=None) -> discord.Embed:
+def neon_embed(title: str, description: str = "", color: int = 0x00F5FF, target_user=None) -> discord.Embed:
     embed = discord.Embed(
         title=title,
         description=description,
@@ -569,7 +571,7 @@ def get_security_channel(guild: discord.Guild):
     return guild.get_channel(cid) if cid else None
 
 
-async def send_security_log(guild: discord.Guild, title: str, desc: str, color: int = 0x00f5ff, target_user=None):
+async def send_security_log(guild: discord.Guild, title: str, desc: str, color: int = 0x00F5FF, target_user=None):
     ch = get_security_channel(guild)
     if ch:
         try:
@@ -588,7 +590,7 @@ async def send_levelup_notification(guild: discord.Guild, member: discord.Member
         embed = neon_embed(
             "⚡ LEVEL UP UNLOCKED!",
             f"{member.mention} cracked the AI Gaming Challenge and leveled up!",
-            color=0x34d399,
+            color=0x34D399,
             target_user=member,
         )
         embed.add_field(name="👤 Player", value=member.mention, inline=True)
@@ -607,7 +609,7 @@ async def post_hard_question(channel: discord.TextChannel):
             embed=neon_embed(
                 "⚠️ Gemini API Required for Trivia",
                 "Server owner must run **`!api <KEY>`** so AI can generate unique Minecraft, Vectaria.io & Game Streamer questions.",
-                color=0xf59e0b,
+                color=0xF59E0B,
             )
         )
         return
@@ -626,7 +628,7 @@ async def post_hard_question(channel: discord.TextChannel):
     embed = neon_embed(
         f"🎮 AI GAMING TRIVIA • {category.upper()}",
         f"**{q_text}**\n\n*AI strictly judges every answer! First correct answer wins **+1 Level** & **+150 Coins**.*",
-        color=0xd946ef,
+        color=0xD946EF,
     )
     embed.add_field(name="⏱️ Schedule", value="Every 2 Hours", inline=True)
     embed.add_field(name="🧠 Judge", value="Gemini AI Live", inline=True)
@@ -675,9 +677,9 @@ class CustomRoleModal(discord.ui.Modal, title="👑 Create Your Custom Role"):
         try:
             color_int = int(color_str, 16)
             if not (0 <= color_int <= 0xFFFFFF):
-                color_int = 0x00f5ff
+                color_int = 0x00F5FF
         except ValueError:
-            color_int = 0x00f5ff
+            color_int = 0x00F5FF
 
         clean_name = self.role_name.value.strip()
         try:
@@ -1080,6 +1082,26 @@ async def wallet(ctx, member: discord.Member = None):
         target_user=target,
     )
     await ctx.send(embed=embed)
+
+
+@bot.command(name="leaderboard", aliases=["lb", "top"])
+async def leaderboard(ctx):
+    entries = [
+        (uid, bal)
+        for (gid, uid), bal in wallet_balances.items()
+        if gid == ctx.guild.id and uid != ctx.guild.owner_id
+    ]
+    entries.sort(key=lambda x: x[1], reverse=True)
+    if not entries:
+        await ctx.send(embed=neon_embed("🏆 Coin Leaderboard", "No member coin records yet. Start chatting to earn `+20 Coins/msg`!", 0xFBBF24, ctx.author))
+        return
+    lines = []
+    for idx, (uid, bal) in enumerate(entries[:10], 1):
+        m = ctx.guild.get_member(uid)
+        name = m.mention if m else f"`User {uid}`"
+        lvl = user_levels[(ctx.guild.id, uid)]
+        lines.append(f"**{idx}.** {name} — **`{format_coins(bal)}`** Coins *(Lvl {lvl})*")
+    await ctx.send(embed=neon_embed("🏆 Top Active Players", "\n".join(lines), 0xFBBF24, ctx.author))
 
 
 @bot.command(aliases=["give", "pay"])
