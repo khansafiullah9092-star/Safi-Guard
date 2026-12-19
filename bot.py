@@ -1,6 +1,7 @@
 import discord
 from discord.ext import commands, tasks
 from collections import defaultdict
+import difflib
 import time
 import os
 import re
@@ -28,7 +29,7 @@ DASHBOARD_HTML = """
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; }
         body {
             min-height: 100vh;
-            background: #03050c;
+            background: #02040a;
             color: #f8fafc;
             display: flex;
             align-items: center;
@@ -42,10 +43,10 @@ DASHBOARD_HTML = """
             width: 300%;
             height: 300%;
             background-image:
-                linear-gradient(rgba(0, 245, 255, 0.08) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(191, 90, 242, 0.08) 1px, transparent 1px);
+                linear-gradient(rgba(0, 245, 255, 0.09) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(217, 70, 239, 0.09) 1px, transparent 1px);
             background-size: 44px 44px;
-            animation: gridScroll 24s linear infinite;
+            animation: gridScroll 22s linear infinite;
             z-index: 0;
         }
         @keyframes gridScroll {
@@ -55,54 +56,54 @@ DASHBOARD_HTML = """
         .neon-orb {
             position: fixed;
             border-radius: 50%;
-            filter: blur(115px);
-            opacity: 0.45;
+            filter: blur(120px);
+            opacity: 0.48;
             z-index: 0;
             animation: orbDrift 8s ease-in-out infinite alternate;
         }
-        .orb-cyan { width: 340px; height: 340px; background: #00f5ff; top: 6%; left: 10%; }
-        .orb-pink { width: 360px; height: 360px; background: #d946ef; bottom: 8%; right: 10%; animation-delay: 2s; }
-        .orb-lime { width: 250px; height: 250px; background: #10b981; top: 52%; left: 48%; animation-delay: 4s; }
+        .orb-cyan { width: 350px; height: 350px; background: #00f5ff; top: 5%; left: 8%; }
+        .orb-pink { width: 380px; height: 380px; background: #d946ef; bottom: 6%; right: 8%; animation-delay: 2s; }
+        .orb-lime { width: 260px; height: 260px; background: #10b981; top: 50%; left: 46%; animation-delay: 4s; }
         @keyframes orbDrift {
             0% { transform: translate(0, 0) scale(1); }
-            100% { transform: translate(24px, -26px) scale(1.12); }
+            100% { transform: translate(26px, -28px) scale(1.14); }
         }
         .neon-card {
             position: relative;
             z-index: 2;
             width: 92%;
-            max-width: 560px;
-            padding: 2.5rem 2rem;
-            border-radius: 28px;
-            background: rgba(8, 13, 26, 0.72);
-            backdrop-filter: blur(22px);
-            -webkit-backdrop-filter: blur(22px);
-            border: 1.5px solid rgba(0, 245, 255, 0.45);
+            max-width: 580px;
+            padding: 2.6rem 2.1rem;
+            border-radius: 30px;
+            background: rgba(6, 10, 22, 0.78);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1.5px solid rgba(0, 245, 255, 0.55);
             box-shadow:
-                0 0 25px rgba(0, 245, 255, 0.22),
-                0 0 60px rgba(217, 70, 239, 0.14),
-                0 25px 75px rgba(0, 0, 0, 0.8);
+                0 0 28px rgba(0, 245, 255, 0.28),
+                0 0 68px rgba(217, 70, 239, 0.18),
+                0 25px 80px rgba(0, 0, 0, 0.85);
             text-align: center;
             overflow: hidden;
-            animation: cardNeonPulse 4s ease-in-out infinite alternate;
+            animation: cardNeonPulse 3.6s ease-in-out infinite alternate;
         }
         @keyframes cardNeonPulse {
             0% {
-                border-color: rgba(0, 245, 255, 0.45);
-                box-shadow: 0 0 22px rgba(0, 245, 255, 0.22), 0 0 50px rgba(217, 70, 239, 0.12), 0 25px 75px rgba(0, 0, 0, 0.8);
+                border-color: rgba(0, 245, 255, 0.55);
+                box-shadow: 0 0 24px rgba(0, 245, 255, 0.25), 0 0 55px rgba(217, 70, 239, 0.15), 0 25px 80px rgba(0, 0, 0, 0.85);
             }
             100% {
-                border-color: rgba(217, 70, 239, 0.65);
-                box-shadow: 0 0 32px rgba(217, 70, 239, 0.3), 0 0 65px rgba(0, 245, 255, 0.18), 0 25px 75px rgba(0, 0, 0, 0.8);
+                border-color: rgba(217, 70, 239, 0.78);
+                box-shadow: 0 0 36px rgba(217, 70, 239, 0.36), 0 0 72px rgba(0, 245, 255, 0.22), 0 25px 80px rgba(0, 0, 0, 0.85);
             }
         }
         .laser-sweep {
             position: absolute;
             left: -25%;
             width: 150%;
-            height: 64px;
-            background: linear-gradient(180deg, transparent, rgba(0, 245, 255, 0.18), rgba(217, 70, 239, 0.14), transparent);
-            animation: laserMove 5s linear infinite;
+            height: 70px;
+            background: linear-gradient(180deg, transparent, rgba(0, 245, 255, 0.22), rgba(217, 70, 239, 0.16), transparent);
+            animation: laserMove 4.6s linear infinite;
             pointer-events: none;
         }
         @keyframes laserMove {
@@ -111,92 +112,91 @@ DASHBOARD_HTML = """
         }
         .neon-emblem {
             position: relative;
-            width: 90px;
-            height: 90px;
-            margin: 0 auto 1.15rem;
+            width: 92px;
+            height: 92px;
+            margin: 0 auto 1.2rem;
             border-radius: 26px;
             display: flex;
             align-items: center;
             justify-content: center;
-            background: rgba(0, 245, 255, 0.08);
+            background: rgba(0, 245, 255, 0.09);
             border: 1.5px solid #00f5ff;
-            box-shadow: 0 0 20px rgba(0, 245, 255, 0.55), inset 0 0 18px rgba(217, 70, 239, 0.35);
-            animation: emblemHover 3s ease-in-out infinite;
+            box-shadow: 0 0 22px rgba(0, 245, 255, 0.65), inset 0 0 20px rgba(217, 70, 239, 0.4);
+            animation: emblemHover 2.8s ease-in-out infinite;
         }
         .neon-emblem span {
-            font-size: 2.6rem;
-            filter: drop-shadow(0 0 10px rgba(0, 245, 255, 0.85));
+            font-size: 2.7rem;
+            filter: drop-shadow(0 0 12px rgba(0, 245, 255, 0.9));
         }
         @keyframes emblemHover {
             0%, 100% { transform: translateY(0) scale(1); }
-            50% { transform: translateY(-6px) scale(1.05); }
+            50% { transform: translateY(-7px) scale(1.06); }
         }
         .neon-title {
-            font-size: 2.05rem;
+            font-size: 2.15rem;
             font-weight: 900;
-            letter-spacing: 2px;
+            letter-spacing: 2.2px;
             background: linear-gradient(90deg, #00f5ff, #e879f9, #34d399, #00f5ff);
             background-size: 260% auto;
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            text-shadow: 0 0 24px rgba(0, 245, 255, 0.25);
-            animation: neonFlow 5s linear infinite;
+            animation: neonFlow 4.8s linear infinite;
         }
         @keyframes neonFlow {
             0% { background-position: 0% center; }
             100% { background-position: 260% center; }
         }
-        .subtext { margin-top: 0.35rem; font-size: 0.9rem; color: #94a3b8; }
+        .subtext { margin-top: 0.4rem; font-size: 0.92rem; color: #94a3b8; }
         .online-tag {
             display: inline-flex;
             align-items: center;
-            gap: 8px;
-            margin-top: 1rem;
-            padding: 6px 18px;
+            gap: 9px;
+            margin-top: 1.05rem;
+            padding: 7px 20px;
             border-radius: 999px;
-            background: rgba(16, 185, 129, 0.14);
-            border: 1px solid #34d399;
-            box-shadow: 0 0 18px rgba(52, 211, 153, 0.35);
+            background: rgba(16, 185, 129, 0.16);
+            border: 1.5px solid #34d399;
+            box-shadow: 0 0 22px rgba(52, 211, 153, 0.4);
             color: #6ee7b7;
             font-size: 0.8rem;
             font-weight: 800;
-            letter-spacing: 0.8px;
+            letter-spacing: 0.9px;
         }
         .neon-dot {
             width: 9px;
             height: 9px;
             border-radius: 50%;
             background: #34d399;
-            box-shadow: 0 0 12px #34d399, 0 0 24px #34d399;
-            animation: dotGlow 1.3s infinite;
+            box-shadow: 0 0 12px #34d399, 0 0 26px #34d399;
+            animation: dotGlow 1.2s infinite;
         }
         @keyframes dotGlow {
             0%, 100% { transform: scale(1); opacity: 1; }
-            50% { transform: scale(1.4); opacity: 0.45; }
+            50% { transform: scale(1.45); opacity: 0.45; }
         }
         .stats-row {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 10px;
-            margin-top: 1.5rem;
+            gap: 11px;
+            margin-top: 1.6rem;
         }
         .stat-box {
-            background: rgba(3, 7, 18, 0.75);
-            border: 1px solid rgba(0, 245, 255, 0.22);
-            border-radius: 15px;
-            padding: 12px 6px;
+            background: rgba(3, 7, 18, 0.78);
+            border: 1px solid rgba(0, 245, 255, 0.28);
+            border-radius: 16px;
+            padding: 13px 6px;
             transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
         }
         .stat-box:hover {
             transform: translateY(-4px);
             border-color: #00f5ff;
-            box-shadow: 0 0 18px rgba(0, 245, 255, 0.3);
+            box-shadow: 0 0 20px rgba(0, 245, 255, 0.35);
         }
         .stat-k { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.8px; color: #94a3b8; }
-        .stat-v { margin-top: 5px; font-size: 0.92rem; font-weight: 800; }
+        .stat-v { margin-top: 6px; font-size: 0.92rem; font-weight: 800; }
         .footer-bar {
-            margin-top: 1.6rem;
-            padding-top: 1.1rem;
+            margin-top: 1.7rem;
+            padding-top: 1.15rem;
             border-top: 1px solid rgba(148, 163, 184, 0.16);
             font-size: 0.88rem;
             color: #cbd5e1;
@@ -204,7 +204,7 @@ DASHBOARD_HTML = """
         .neon-creator {
             color: #00f5ff;
             font-weight: 800;
-            text-shadow: 0 0 10px rgba(0, 245, 255, 0.8), 0 0 22px rgba(217, 70, 239, 0.5);
+            text-shadow: 0 0 12px rgba(0, 245, 255, 0.85), 0 0 24px rgba(217, 70, 239, 0.55);
         }
         @media (max-width: 520px) {
             .stats-row { grid-template-columns: repeat(2, 1fr); }
@@ -244,7 +244,7 @@ DASHBOARD_HTML = """
         </div>
 
         <div class="footer-bar">
-            Built &amp; Tuned by <span class="neon-creator">Safi_bluetick</span> ⚡
+            Engineered with precision by <span class="neon-creator">Safi_bluetick</span> ⚡
         </div>
     </div>
 
@@ -277,10 +277,10 @@ def keep_alive():
     t.start()
 
 # ==========================================================
-#   2. GEMINI API CLIENT (PER-GUILD KEY VIA !api)
+#   2. GEMINI API CLIENT (AQ. KEY SUPPORT + gemini-3.5-flash-lite)
 # ==========================================================
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
-guild_gemini_keys: dict[int, str] = {}  # {guild_id: api_key}
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+guild_gemini_keys: dict[int, str] = {}
 
 def get_guild_api_key(guild_id: int | None) -> str:
     if guild_id and guild_id in guild_gemini_keys and guild_gemini_keys[guild_id]:
@@ -296,13 +296,13 @@ def call_gemini(
 ):
     api_key = get_guild_api_key(guild_id)
     if not api_key:
-        return (None, "Gemini API key is not configured.") if return_error else None
+        return (None, "Gemini API key is not configured. Ask the server owner to run `!api <KEY>`.") if return_error else None
 
-    models_to_try = [GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite"]
+    raw_models = [GEMINI_MODEL, "gemini-3.5-flash-lite"]
     seen = set()
     ordered_models = []
-    for m in models_to_try:
-        m = m.strip()
+    for m in raw_models:
+        m = m.strip().removeprefix("models/")
         if m and m not in seen:
             seen.add(m)
             ordered_models.append(m)
@@ -316,7 +316,7 @@ def call_gemini(
         ],
         "generationConfig": {
             "temperature": 0.15 if json_mode else 0.7,
-            "maxOutputTokens": 220 if json_mode else 600,
+            "maxOutputTokens": 240 if json_mode else 650,
         }
     }
     if system_instruction:
@@ -385,14 +385,14 @@ def gemini_moderate_message(text: str, guild_id: int) -> dict:
     return {"action": "allow", "reason": "Fallback"}
 
 # ==========================================================
-#   3. DISCORD BOT CONFIGURATION & STATE
+#   3. DISCORD BOT CONFIGURATION, EMBED HELPER & STATE
 # ==========================================================
 intents = discord.Intents.default()
 intents.members = True
 intents.guilds = True
 intents.message_content = True
 
-bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)
+bot = commands.Bot(command_prefix="!", intents=intents, help_command=None, case_insensitive=True)
 
 BAN_LIMIT = 3
 TIME_WINDOW = 60
@@ -407,15 +407,34 @@ QUESTION_INTERVAL_SECONDS = 7200  # 2 Hours
 env_log_id = os.getenv("LOG_CHANNEL_ID", "0").strip()
 DEFAULT_LOG_CHANNEL_ID = int(env_log_id) if env_log_id.isdigit() else 0
 
-security_log_channels: dict[int, int] = {}   # {guild_id: channel_id}
-lvlup_channels: dict[int, int] = {}          # {guild_id: channel_id}
-question_channels: set[int] = set()          # set of channel_ids running 2-hour challenges
-active_questions: dict[int, dict] = {}       # {channel_id: {"message_id": int, "question": str, "answer": str, "solved": bool}}
+security_log_channels: dict[int, int] = {}
+lvlup_channels: dict[int, int] = {}
+question_channels: set[int] = set()
+active_questions: dict[int, dict] = {}
 user_levels: dict[tuple[int, int], int] = defaultdict(lambda: 1)
 
 nuke_tracker = defaultdict(list)
 spam_tracker = defaultdict(list)
 gaali_strikes = defaultdict(int)
+
+# Command catalog used by !help and smart auto-suggest (!ab -> !about, etc.)
+COMMAND_USAGE = {
+    "about": ("!about", "Show bot status, uptime, ping, and security rules.", "Public"),
+    "help": ("!help", "Display the full command guide and usage examples.", "Public"),
+    "ai": ("!ai <question>", "Ask Gemini AI anything (e.g., `!ai who is elon musk`).", "Public"),
+    "ttt": ("!ttt [@user]", "Play Neon Tic-Tac-Toe solo against AI or vs a friend.", "Public"),
+    "profile": ("!profile [@user]", "View a player's profile card, avatar, and trivia level.", "Public"),
+    "clear": ("!clear <amount>", "Delete 1–100 recent messages in the channel (e.g., `!clear 12`).", "Staff"),
+    "ban": ("!ban @user [reason]", "Permanently ban a member from the server.", "Staff"),
+    "kick": ("!kick @user [reason]", "Kick a member from the server.", "Staff"),
+    "timeout": ("!timeout @user [minutes] [reason]", "Timeout a member (default 60 min).", "Staff"),
+    "lockdown": ("!lockdown", "Lock the current channel for @everyone.", "Staff"),
+    "unlock": ("!unlock", "Unlock the current channel for @everyone.", "Staff"),
+    "api": ("!api <API_KEY>", "Connect the official Gemini API key for this server.", "Owner"),
+    "security": ("!security", "Set the current channel as the Security Logs channel.", "Owner"),
+    "lvlup": ("!lvlup", "Set the current channel for level-up notifications.", "Owner"),
+    "question_bot": ("!question_bot", "Start 2-hour hard trivia questions in this channel.", "Owner"),
+}
 
 URL_PATTERN = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
 HACK_KEYWORDS = [
@@ -441,10 +460,23 @@ FALLBACK_HARD_QUESTIONS = [
 ]
 
 PRESENCES = [
-    discord.Activity(type=discord.ActivityType.watching, name="🛡️ Safi Guard Neon AI | 24/7"),
-    discord.Activity(type=discord.ActivityType.listening, name="⚡ !ai • !ttt • !clear • Anti-Nuke"),
+    discord.Activity(type=discord.ActivityType.watching, name="⚡ Safi Guard Neon AI | !help"),
+    discord.Activity(type=discord.ActivityType.listening, name="🛡️ Anti-Nuke • !ai • !ttt"),
     discord.Activity(type=discord.ActivityType.playing, name="💻 Crafted by Safi_bluetick"),
 ]
+
+def neon_embed(title: str, description: str = "", color: int = 0x00f5ff, target_user=None) -> discord.Embed:
+    embed = discord.Embed(
+        title=title,
+        description=description,
+        color=color,
+        timestamp=datetime.datetime.now(datetime.timezone.utc)
+    )
+    if target_user is not None:
+        embed.set_thumbnail(url=target_user.display_avatar.url)
+        embed.set_author(name=f"{target_user.display_name}", icon_url=target_user.display_avatar.url)
+    embed.set_footer(text="⚡ Safi Guard Neon Core • Built by Safi_bluetick")
+    return embed
 
 def get_security_channel(guild: discord.Guild):
     if not guild:
@@ -452,16 +484,10 @@ def get_security_channel(guild: discord.Guild):
     cid = security_log_channels.get(guild.id, DEFAULT_LOG_CHANNEL_ID)
     return guild.get_channel(cid) if cid else None
 
-async def log_event(guild: discord.Guild, title: str, desc: str, color: int = 0x00f5ff):
+async def log_event(guild: discord.Guild, title: str, desc: str, color: int = 0x00f5ff, target_user=None):
     ch = get_security_channel(guild)
     if ch:
-        embed = discord.Embed(
-            title=title,
-            description=desc,
-            color=color,
-            timestamp=datetime.datetime.now(datetime.timezone.utc)
-        )
-        embed.set_footer(text="⚡ Safi Guard Security Logs • Built by Safi_bluetick")
+        embed = neon_embed(title, desc, color=color, target_user=target_user)
         try:
             await ch.send(embed=embed)
         except discord.Forbidden:
@@ -475,15 +501,14 @@ async def send_levelup_notification(guild: discord.Guild, member: discord.Member
         target_ch = fallback_channel
 
     if target_ch:
-        embed = discord.Embed(
-            title="⚡ LEVEL UP UNLOCKED!",
-            description=f"{member.mention} solved the hard challenge and leveled up!",
+        embed = neon_embed(
+            "⚡ LEVEL UP UNLOCKED!",
+            f"{member.mention} solved the 2-hour hard challenge and leveled up!",
             color=0x34d399,
-            timestamp=datetime.datetime.now(datetime.timezone.utc)
+            target_user=member
         )
         embed.add_field(name="👤 Player", value=member.mention, inline=True)
         embed.add_field(name="🌟 New Level", value=f"**Level {new_level}**", inline=True)
-        embed.set_footer(text="⚡ Safi Guard Progression • Built by Safi_bluetick")
         try:
             await target_ch.send(embed=embed)
         except discord.Forbidden:
@@ -512,15 +537,13 @@ async def post_hard_question(channel: discord.TextChannel):
     if not q_text or not ans_text:
         q_text, ans_text = random.choice(FALLBACK_HARD_QUESTIONS)
 
-    embed = discord.Embed(
-        title="🧠 SAFI GUARD • 2-HOUR HARD CHALLENGE",
-        description=f"**{q_text}**\n\n*First member to post the right answer levels up and clears this prompt automatically!*",
-        color=0xd946ef,
-        timestamp=datetime.datetime.now(datetime.timezone.utc)
+    embed = neon_embed(
+        "🧠 SAFI GUARD • 2-HOUR HARD CHALLENGE",
+        f"**{q_text}**\n\n*First member to answer correctly levels up and auto-deletes this question!*",
+        color=0xd946ef
     )
     embed.add_field(name="⏱️ Interval", value="Every 2 Hours", inline=True)
     embed.add_field(name="🏆 Reward", value="+1 Profile Level", inline=True)
-    embed.set_footer(text="⚡ Safi Guard Challenge • Built by Safi_bluetick")
     q_msg = await channel.send(embed=embed)
 
     active_questions[channel.id] = {
@@ -613,7 +636,8 @@ async def process_nuke_action(guild, actor, action_type):
                 f"**User:** {actor.mention} (`{actor.id}`)\n"
                 f"**Trigger:** `{len(nuke_tracker[actor.id])}` {action_type}s inside `{TIME_WINDOW}s`\n"
                 f"**Result:** `BANNED FROM SERVER` 🔨",
-                color=0xef4444
+                color=0xef4444,
+                target_user=actor
             )
             nuke_tracker[actor.id].clear()
         except discord.Forbidden:
@@ -621,7 +645,8 @@ async def process_nuke_action(guild, actor, action_type):
                 guild,
                 "⚠️ ANTI-NUKE PERMISSION ALERT",
                 f"{actor.mention} crossed `{BAN_LIMIT}` {action_type}s, but role hierarchy prevents banning.",
-                color=0xf59e0b
+                color=0xf59e0b,
+                target_user=actor
             )
 
 @bot.event
@@ -653,15 +678,20 @@ async def apply_gaali_strike(message, member, reason="Abusive language"):
     strikes = gaali_strikes[member.id]
 
     if strikes < GAALI_BAN_STRIKES:
-        await message.channel.send(
-            f"⚠️ {member.mention}, **Warning #{strikes}/{GAALI_BAN_STRIKES}**: Abusive language is prohibited! "
-            f"({GAALI_BAN_STRIKES - strikes} warning(s) remaining before auto-ban)."
+        embed = neon_embed(
+            f"⚠️ ABUSE WARNING #{strikes}/{GAALI_BAN_STRIKES}",
+            f"{member.mention}, abusive language is strictly prohibited.\n"
+            f"**Remaining warnings before auto-ban:** `{GAALI_BAN_STRIKES - strikes}`",
+            color=0xf59e0b,
+            target_user=member
         )
+        await message.channel.send(embed=embed)
         await log_event(
             message.guild,
             f"⚠️ ABUSE WARNING #{strikes}/{GAALI_BAN_STRIKES}",
             f"**User:** {member.mention} (`{member.id}`)\n**Channel:** {message.channel.mention}\n**Reason:** `{reason}`",
-            color=0xf59e0b
+            color=0xf59e0b,
+            target_user=member
         )
     else:
         try:
@@ -670,21 +700,27 @@ async def apply_gaali_strike(message, member, reason="Abusive language"):
                 reason=f"Auto-Mod: Reached {GAALI_BAN_STRIKES} abuse strikes ({reason}) | Safi Guard"
             )
             gaali_strikes[member.id] = 0
-            await message.channel.send(
-                f"🔨 {member.mention} reached **{GAALI_BAN_STRIKES}/3 abuse warnings** and has been **banned**."
+            embed = neon_embed(
+                "🔨 3RD STRIKE AUTO-BAN",
+                f"{member.mention} reached **{GAALI_BAN_STRIKES}/3 abuse warnings** and has been **banned**.",
+                color=0xef4444,
+                target_user=member
             )
+            await message.channel.send(embed=embed)
             await log_event(
                 message.guild,
                 "🔨 3RD STRIKE AUTO-BAN",
                 f"**User:** {member.mention} (`{member.id}`)\n**Channel:** {message.channel.mention}\n**Action:** `BANNED AFTER 3 WARNINGS`",
-                color=0xef4444
+                color=0xef4444,
+                target_user=member
             )
         except discord.Forbidden:
             await log_event(
                 message.guild,
                 "⚠️ MISSING BAN PERMISSION",
                 f"{member.mention} reached `{GAALI_BAN_STRIKES}` abuse strikes, but role hierarchy prevents banning.",
-                color=0xf59e0b
+                color=0xf59e0b,
+                target_user=member
             )
 
 async def apply_hack_ban(message, member, reason="Hacking/malicious link"):
@@ -697,21 +733,27 @@ async def apply_hack_ban(message, member, reason="Hacking/malicious link"):
             member,
             reason=f"Auto-Mod: {reason} | Safi Guard by Safi_bluetick"
         )
-        await message.channel.send(
-            f"🔨 {member.mention} was **banned** for posting a hacking or malicious link."
+        embed = neon_embed(
+            "🏴‍☠️ MALICIOUS LINK AUTO-BAN",
+            f"{member.mention} was **banned immediately** for posting a hacking or malicious link.",
+            color=0xef4444,
+            target_user=member
         )
+        await message.channel.send(embed=embed)
         await log_event(
             message.guild,
             "🏴‍☠️ MALICIOUS LINK AUTO-BAN",
             f"**User:** {member.mention} (`{member.id}`)\n**Channel:** {message.channel.mention}\n**Reason:** `{reason}`",
-            color=0xef4444
+            color=0xef4444,
+            target_user=member
         )
     except discord.Forbidden:
         await log_event(
             message.guild,
             "⚠️ MISSING BAN PERMISSION",
             f"Malicious link from {member.mention} detected, but role hierarchy prevents banning.",
-            color=0xf59e0b
+            color=0xf59e0b,
+            target_user=member
         )
 
 async def apply_spam_timeout(message, member, reason="Spamming"):
@@ -721,30 +763,36 @@ async def apply_spam_timeout(message, member, reason="Spamming"):
         pass
     ok, diag = can_bot_moderate_member(message.guild, member)
     if not ok:
-        await log_event(message.guild, "⚠️ AUTO-TIMEOUT SKIPPED", f"{member.mention}: {diag}", color=0xf59e0b)
+        await log_event(message.guild, "⚠️ AUTO-TIMEOUT SKIPPED", f"{member.mention}: {diag}", color=0xf59e0b, target_user=member)
         return
     try:
         until = discord.utils.utcnow() + datetime.timedelta(seconds=SPAM_TIMEOUT_SECONDS)
         await member.timeout(until, reason=f"Auto-Mod: {reason} (1 Hour Timeout) | Safi Guard")
-        await message.channel.send(
-            f"⏳ {member.mention} has been timed out for **1 hour** due to spamming."
+        embed = neon_embed(
+            "⏳ SPAM AUTO-TIMEOUT",
+            f"{member.mention} has been timed out for **1 hour** due to spamming.",
+            color=0xd946ef,
+            target_user=member
         )
+        await message.channel.send(embed=embed)
         await log_event(
             message.guild,
             "⏳ SPAM AUTO-TIMEOUT (1 HOUR)",
             f"**User:** {member.mention} (`{member.id}`)\n**Channel:** {message.channel.mention}\n**Duration:** `1 Hour (60 Minutes)`",
-            color=0xd946ef
+            color=0xd946ef,
+            target_user=member
         )
     except discord.Forbidden:
         await log_event(
             message.guild,
             "⚠️ MISSING TIMEOUT PERMISSION",
             f"Spam from {member.mention} detected, but `Moderate Members` permission or role hierarchy is missing.",
-            color=0xf59e0b
+            color=0xf59e0b,
+            target_user=member
         )
 
 # ==========================================================
-#   5. MESSAGE LISTENER (TRIVIA + AUTO-DELETE QUESTION + MOD)
+#   5. MESSAGE LISTENER (TRIVIA + AUTO-DELETE + AI MOD)
 # ==========================================================
 @bot.event
 async def on_message(message):
@@ -754,7 +802,6 @@ async def on_message(message):
     member = message.author
     content = (message.content or "").strip()
 
-    # Check active 2-hour challenge question in this channel
     q_state = active_questions.get(message.channel.id)
     if q_state and not q_state["solved"] and not content.startswith("!"):
         expected = q_state["answer"].strip().lower()
@@ -782,7 +829,14 @@ async def on_message(message):
 
             user_levels[(message.guild.id, member.id)] += 1
             new_lvl = user_levels[(message.guild.id, member.id)]
-            await message.reply(f"✅ **Correct Answer!** {member.mention} solved it, the challenge message was removed, and your profile is now **Level {new_lvl}**! 🏆")
+            win_embed = neon_embed(
+                "✅ CHALLENGE SOLVED!",
+                f"{member.mention} answered correctly! The question message was removed.\n"
+                f"**New Profile Level:** `Level {new_lvl}` 🏆",
+                color=0x34d399,
+                target_user=member
+            )
+            await message.reply(embed=win_embed)
             await send_levelup_notification(message.guild, member, new_lvl, fallback_channel=message.channel)
 
     is_privileged = (
@@ -827,13 +881,13 @@ async def on_message(message):
     await bot.process_commands(message)
 
 # ==========================================================
-#   6. OWNER SETUP, AI, GAMES & MODERATION COMMANDS
+#   6. OWNER SETUP, AI, GAMES, HELP & MODERATION COMMANDS
 # ==========================================================
 def is_server_owner():
     async def predicate(ctx):
         if ctx.guild and ctx.author.id == ctx.guild.owner_id:
             return True
-        await ctx.send("❌ Only the **Server Owner** can use this command.")
+        await ctx.send(embed=neon_embed("❌ Access Denied", "Only the **Server Owner** can use this command.", color=0xef4444, target_user=ctx.author))
         return False
     return commands.check(predicate)
 
@@ -855,25 +909,31 @@ async def set_api(ctx, *, raw_key: str = None):
 
     guild_gemini_keys[ctx.guild.id] = cleaned_key
     await ctx.send(
-        f"⚡ **Gemini API Connected** for **{ctx.guild.name}**. `!ai` and AI moderation are now active.",
+        embed=neon_embed(
+            "🔑 Gemini API Connected",
+            f"Official Gemini API is now active for **{ctx.guild.name}** (`{GEMINI_MODEL}`).\n`!ai` and AI moderation are ready!",
+            color=0x34d399,
+            target_user=ctx.author
+        ),
         delete_after=10
     )
     await log_event(
         ctx.guild,
         "🔑 Gemini API Configured",
-        f"**Server Owner:** {ctx.author.mention}\n**Status:** `CONNECTED` (`{GEMINI_MODEL}`)",
-        color=0x34d399
+        f"**Server Owner:** {ctx.author.mention}\n**Model:** `{GEMINI_MODEL}`\n**Status:** `CONNECTED`",
+        color=0x34d399,
+        target_user=ctx.author
     )
 
 @bot.command(name="ai")
 async def ai_ask(ctx, *, question: str = None):
     if not question:
-        await ctx.send("❌ Please enter a question. Example: `!Ai who is elon musk`")
+        await ctx.send("❌ Please provide a question. Example: `!ai who is elon musk`")
         return
 
     if not get_guild_api_key(ctx.guild.id if ctx.guild else None):
         await ctx.send(
-            "⚠️ The server owner must connect the Gemini API first using `!api <API_KEY>` before `!ai` can answer questions."
+            "⚠️ The server owner must connect the Gemini API first using `!api <API_KEY>` before `!ai` can respond."
         )
         return
 
@@ -897,49 +957,49 @@ async def ai_ask(ctx, *, question: str = None):
     if len(answer) > 1900:
         answer = answer[:1900] + "..."
 
-    embed = discord.Embed(
-        title="⚡ Safi Guard • Neon Gemini AI",
-        color=0x00f5ff,
-        timestamp=datetime.datetime.now(datetime.timezone.utc)
-    )
+    embed = neon_embed("⚡ Safi Guard • Neon Gemini AI", color=0x00f5ff, target_user=ctx.author)
     embed.add_field(name="❓ Question", value=question[:500], inline=False)
     embed.add_field(name="💡 Answer", value=answer, inline=False)
-    embed.set_footer(text=f"Requested by {ctx.author} • Powered by Gemini & Safi_bluetick")
     await ctx.send(embed=embed)
 
 @bot.command()
 @is_server_owner()
 async def security(ctx):
     security_log_channels[ctx.guild.id] = ctx.channel.id
-    embed = discord.Embed(
-        title="🛡️ Security Logs Channel Assigned",
-        description=f"{ctx.channel.mention} is now designated as the **Security Logs** channel for **{ctx.guild.name}**.",
-        color=0x00f5ff,
-        timestamp=datetime.datetime.now(datetime.timezone.utc)
+    await ctx.send(
+        embed=neon_embed(
+            "🛡️ Security Logs Channel Set",
+            f"{ctx.channel.mention} is now designated as the **Security Logs** channel for **{ctx.guild.name}**.",
+            color=0x00f5ff,
+            target_user=ctx.author
+        )
     )
-    embed.set_footer(text="⚡ Safi Guard • Built by Safi_bluetick")
-    await ctx.send(embed=embed)
 
 @bot.command()
 @is_server_owner()
 async def lvlup(ctx):
     lvlup_channels[ctx.guild.id] = ctx.channel.id
-    embed = discord.Embed(
-        title="🌟 Level-Up Channel Assigned",
-        description=f"Profile level-up alerts will now be sent to {ctx.channel.mention}.",
-        color=0x34d399,
-        timestamp=datetime.datetime.now(datetime.timezone.utc)
+    await ctx.send(
+        embed=neon_embed(
+            "🌟 Level-Up Channel Set",
+            f"Profile level-up alerts will now be posted in {ctx.channel.mention}.",
+            color=0x34d399,
+            target_user=ctx.author
+        )
     )
-    embed.set_footer(text="⚡ Safi Guard Progression • Built by Safi_bluetick")
-    await ctx.send(embed=embed)
 
 @bot.command()
 @is_server_owner()
 async def question_bot(ctx):
     question_channels.add(ctx.channel.id)
     await ctx.send(
-        f"🧠 **2-Hour Hard Challenge Activated** in {ctx.channel.mention}! "
-        f"A new difficult question will post every **2 hours**, and solving it levels up the winner's profile while removing the question message."
+        embed=neon_embed(
+            "🧠 2-Hour Hard Challenge Activated",
+            f"A new hard trivia question will post in {ctx.channel.mention} every **2 hours**.\n"
+            f"Solving it auto-deletes the question and levels up the winner's profile!",
+            color=0xd946ef,
+            target_user=ctx.author
+        )
     )
     await post_hard_question(ctx.channel)
 
@@ -947,14 +1007,12 @@ async def question_bot(ctx):
 async def profile(ctx, member: discord.Member = None):
     target = member or ctx.author
     lvl = user_levels[(ctx.guild.id, target.id)]
-    embed = discord.Embed(
-        title="🪪 Safi Guard • Neon Player Profile",
-        color=0xd946ef,
-        timestamp=datetime.datetime.now(datetime.timezone.utc)
-    )
+    strikes = gaali_strikes.get(target.id, 0)
+    embed = neon_embed("🪪 Neon Player Profile", color=0xd946ef, target_user=target)
     embed.add_field(name="👤 Member", value=target.mention, inline=True)
-    embed.add_field(name="🌟 Profile Level", value=f"**Level {lvl}**", inline=True)
-    embed.set_footer(text="⚡ Safi Guard • Built by Safi_bluetick")
+    embed.add_field(name="🌟 Level", value=f"**Level {lvl}**", inline=True)
+    embed.add_field(name="⚠️ Abuse Strikes", value=f"`{strikes}/{GAALI_BAN_STRIKES}`", inline=True)
+    embed.add_field(name="🆔 User ID", value=f"`{target.id}`", inline=False)
     await ctx.send(embed=embed)
 
 # --- Interactive Tic-Tac-Toe ---
@@ -1066,41 +1124,65 @@ async def ttt(ctx, opponent: discord.Member = None):
 
     view = TicTacToeView(ctx.author, opponent)
     if opponent:
-        msg = f"🎮 **Tic-Tac-Toe Started!** {ctx.author.mention} (`❌`) vs {opponent.mention} (`⭕`)\nTurn: {ctx.author.mention} (`❌`)"
+        msg = f"🎮 **Neon Tic-Tac-Toe Started!** {ctx.author.mention} (`❌`) vs {opponent.mention} (`⭕`)\nTurn: {ctx.author.mention} (`❌`)"
     else:
         msg = f"🎮 **Solo Tic-Tac-Toe Started!** {ctx.author.mention} (`❌`) vs **Safi Guard AI** (`⭕`)\nTurn: {ctx.author.mention} (`❌`)"
     await ctx.send(msg, view=view)
 
-# --- Staff & Info Commands ---
-@bot.command(aliases=["info", "security_info", "help"])
+# --- Help & About Commands ---
+@bot.command(name="help", aliases=["commands", "cmds"])
+async def help_cmd(ctx):
+    embed = neon_embed(
+        "📘 Safi Guard • Complete Command Guide",
+        "Prefix: **`!`** • Type any partial command (like `!ab`) to get matching suggestions automatically.",
+        color=0x00f5ff,
+        target_user=ctx.author
+    )
+
+    owner_lines = [f"`{u}` — {d}" for u, d, role in COMMAND_USAGE.values() if role == "Owner"]
+    staff_lines = [f"`{u}` — {d}" for u, d, role in COMMAND_USAGE.values() if role == "Staff"]
+    pub_lines = [f"`{u}` — {d}" for u, d, role in COMMAND_USAGE.values() if role == "Public"]
+
+    embed.add_field(name="👑 Server Owner Commands", value="\n".join(owner_lines), inline=False)
+    embed.add_field(name="🛠️ Staff Moderation Commands", value="\n".join(staff_lines), inline=False)
+    embed.add_field(name="🎮 AI, Games & Utility Commands", value="\n".join(pub_lines), inline=False)
+    embed.add_field(
+        name="🛡️ Active Auto-Mod Rules",
+        value=(
+            f"• **Anti-Nuke:** `{BAN_LIMIT}` bans/kicks in `{TIME_WINDOW}s` → Auto-Ban\n"
+            "• **Hacking Links:** Delete + Instant Auto-Ban\n"
+            "• **Abuse / Profanity:** Warn #1 → Warn #2 → Auto-Ban on #3\n"
+            "• **Spam Flood:** Delete + **1 Hour Timeout**"
+        ),
+        inline=False
+    )
+    await ctx.send(embed=embed)
+
+@bot.command(aliases=["info", "status"])
 async def about(ctx):
     uptime_sec = int(time.time() - START_TIME)
     hours, rem = divmod(uptime_sec, 3600)
     minutes, seconds = divmod(rem, 60)
 
-    embed = discord.Embed(
-        title="⚡ Safi Guard • Neon AI Security & Progression Core",
-        description="24/7 anti-nuke protection, Gemini AI moderation & Q&A, 2-hour hard trivia levels, and staff tools.",
+    embed = neon_embed(
+        "⚡ Safi Guard • Neon AI Security Core",
+        "24/7 anti-nuke protection, Gemini AI moderation & Q&A, 2-hour hard trivia levels, and staff tools.",
         color=0x00f5ff,
-        timestamp=datetime.datetime.now(datetime.timezone.utc)
+        target_user=ctx.author
     )
-    embed.add_field(name="🚨 Anti-Nuke", value=f"`{BAN_LIMIT}` Bans/Kicks in `{TIME_WINDOW}s` = **Auto-Ban**", inline=False)
-    embed.add_field(name="⚠️ Abuse Rule", value="Warn #1 → Warn #2 → **Ban on #3**", inline=True)
-    embed.add_field(name="⏳ Spam Rule", value="**1 Hour Timeout**", inline=True)
-    embed.add_field(name="🏴‍☠️ Hack Links", value="**Instant Auto-Ban**", inline=True)
-    embed.add_field(name="👑 Owner Commands", value="`!api <key>`, `!security`, `!lvlup`, `!question_bot`", inline=False)
-    embed.add_field(name="🛠️ Staff Commands", value="`!ban`, `!kick`, `!timeout`, `!clear <amount>`, `!lockdown`, `!unlock`", inline=False)
-    embed.add_field(name="🎮 AI & Games", value="`!ai <question>`, `!ttt [@user]`, `!profile [@user]`", inline=False)
-    embed.add_field(name="⏱️ Uptime & Ping", value=f"`{hours}h {minutes}m {seconds}s` • `{round(bot.latency * 1000)}ms`", inline=True)
-    embed.add_field(name="👨‍💻 Created By", value="**Safi_bluetick**", inline=True)
-    embed.set_footer(text="⚡ Engineered & Designed by Safi_bluetick")
+    embed.add_field(name="⏱️ Uptime", value=f"`{hours}h {minutes}m {seconds}s`", inline=True)
+    embed.add_field(name="🏓 Ping", value=f"`{round(bot.latency * 1000)}ms`", inline=True)
+    embed.add_field(name="🧠 AI Model", value=f"`{GEMINI_MODEL}`", inline=True)
+    embed.add_field(name="📘 Full Guide", value="Type `!help` to view every command and usage example.", inline=False)
+    embed.add_field(name="👨‍💻 Created By", value="**Safi_bluetick**", inline=False)
     await ctx.send(embed=embed)
 
+# --- Staff Moderation Commands ---
 @bot.command()
 @commands.has_permissions(manage_messages=True)
 async def clear(ctx, *args):
     if not args:
-        await ctx.send("❌ Specify a message count. Example: `!clear 12` or `!clear amount 12`", delete_after=6)
+        await ctx.send("❌ Specify a message count. Example: `!clear 12`", delete_after=6)
         return
 
     amount = None
@@ -1119,12 +1201,16 @@ async def clear(ctx, *args):
         pass
 
     deleted = await ctx.channel.purge(limit=amount)
-    await ctx.send(f"🧹 Deleted **`{len(deleted)}`** message(s) by {ctx.author.mention}.", delete_after=5)
+    await ctx.send(
+        embed=neon_embed("🧹 Messages Purged", f"Deleted **`{len(deleted)}`** message(s) by {ctx.author.mention}.", color=0x00f5ff, target_user=ctx.author),
+        delete_after=6
+    )
     await log_event(
         ctx.guild,
         "🧹 Messages Purged",
         f"**Channel:** {ctx.channel.mention}\n**Staff:** {ctx.author.mention}\n**Deleted:** `{len(deleted)}` messages",
-        color=0x00f5ff
+        color=0x00f5ff,
+        target_user=ctx.author
     )
 
 @bot.command()
@@ -1132,16 +1218,18 @@ async def clear(ctx, *args):
 async def ban(ctx, member: discord.Member, *, reason="Violated server rules"):
     ok, diag = can_bot_moderate_member(ctx.guild, member)
     if not ok:
-        await ctx.send(f"❌ {diag}")
+        await ctx.send(embed=neon_embed("❌ Cannot Ban Member", diag, color=0xef4444, target_user=member))
         return
     try:
         await member.ban(reason=f"{reason} | By {ctx.author} (Safi Guard)")
-        await ctx.send(f"🔨 **{member}** has been banned. Reason: `{reason}`")
+        embed = neon_embed("🔨 Member Banned", f"{member.mention} has been permanently banned.\n**Reason:** `{reason}`", color=0xef4444, target_user=member)
+        await ctx.send(embed=embed)
         await log_event(
             ctx.guild,
             "🔨 Member Banned",
             f"**User:** {member.mention} (`{member.id}`)\n**Moderator:** {ctx.author.mention}\n**Reason:** `{reason}`",
-            0xef4444
+            color=0xef4444,
+            target_user=member
         )
     except discord.Forbidden:
         await ctx.send("❌ Missing `Ban Members` permission or role hierarchy.")
@@ -1151,16 +1239,18 @@ async def ban(ctx, member: discord.Member, *, reason="Violated server rules"):
 async def kick(ctx, member: discord.Member, *, reason="Violated server rules"):
     ok, diag = can_bot_moderate_member(ctx.guild, member)
     if not ok:
-        await ctx.send(f"❌ {diag}")
+        await ctx.send(embed=neon_embed("❌ Cannot Kick Member", diag, color=0xef4444, target_user=member))
         return
     try:
         await member.kick(reason=f"{reason} | By {ctx.author} (Safi Guard)")
-        await ctx.send(f"👢 **{member}** has been kicked. Reason: `{reason}`")
+        embed = neon_embed("👢 Member Kicked", f"{member.mention} has been kicked from the server.\n**Reason:** `{reason}`", color=0xf59e0b, target_user=member)
+        await ctx.send(embed=embed)
         await log_event(
             ctx.guild,
             "👢 Member Kicked",
             f"**User:** {member.mention} (`{member.id}`)\n**Moderator:** {ctx.author.mention}\n**Reason:** `{reason}`",
-            0xf59e0b
+            color=0xf59e0b,
+            target_user=member
         )
     except discord.Forbidden:
         await ctx.send("❌ Missing `Kick Members` permission or role hierarchy.")
@@ -1173,17 +1263,24 @@ async def timeout(ctx, member: discord.Member, minutes: int = 60, *, reason="Tim
         return
     ok, diag = can_bot_moderate_member(ctx.guild, member)
     if not ok:
-        await ctx.send(f"❌ {diag}")
+        await ctx.send(embed=neon_embed("❌ Cannot Timeout Member", diag, color=0xef4444, target_user=member))
         return
     try:
         until = discord.utils.utcnow() + datetime.timedelta(minutes=minutes)
         await member.timeout(until, reason=f"{reason} | By {ctx.author} (Safi Guard)")
-        await ctx.send(f"⏳ **{member}** has been timed out for **`{minutes}` minute(s)**. Reason: `{reason}`")
+        embed = neon_embed(
+            "⏳ Member Timed Out",
+            f"{member.mention} has been timed out for **`{minutes}` minute(s)**.\n**Reason:** `{reason}`",
+            color=0xd946ef,
+            target_user=member
+        )
+        await ctx.send(embed=embed)
         await log_event(
             ctx.guild,
             "⏳ Member Timed Out",
             f"**User:** {member.mention} (`{member.id}`)\n**Moderator:** {ctx.author.mention}\n**Duration:** `{minutes} min`\n**Reason:** `{reason}`",
-            0xd946ef
+            color=0xd946ef,
+            target_user=member
         )
     except discord.Forbidden:
         await ctx.send(
@@ -1197,8 +1294,8 @@ async def lockdown(ctx):
     overwrite = ctx.channel.overwrites_for(ctx.guild.default_role)
     overwrite.send_messages = False
     await ctx.channel.set_permissions(ctx.guild.default_role, overwrite=overwrite)
-    await ctx.send("🔒 **Channel Locked** by staff. Security lockdown active.")
-    await log_event(ctx.guild, "🔒 Channel Lockdown", f"**Channel:** {ctx.channel.mention}\n**By:** {ctx.author.mention}", 0xf59e0b)
+    await ctx.send(embed=neon_embed("🔒 Channel Locked", f"{ctx.channel.mention} is now in security lockdown.", color=0xf59e0b, target_user=ctx.author))
+    await log_event(ctx.guild, "🔒 Channel Lockdown", f"**Channel:** {ctx.channel.mention}\n**By:** {ctx.author.mention}", 0xf59e0b, target_user=ctx.author)
 
 @bot.command()
 @commands.has_permissions(manage_channels=True)
@@ -1206,22 +1303,56 @@ async def unlock(ctx):
     overwrite = ctx.channel.overwrites_for(ctx.guild.default_role)
     overwrite.send_messages = None
     await ctx.channel.set_permissions(ctx.guild.default_role, overwrite=overwrite)
-    await ctx.send("🔓 **Channel Unlocked.** Normal chat resumed.")
-    await log_event(ctx.guild, "🔓 Channel Unlocked", f"**Channel:** {ctx.channel.mention}\n**By:** {ctx.author.mention}", 0x10b981)
-
-@bot.event
-async def on_command_error(ctx, error):
-    if isinstance(error, commands.CheckFailure):
-        return
-    elif isinstance(error, commands.MissingPermissions):
-        await ctx.send("❌ Only staff members can run this command.")
-    elif isinstance(error, commands.MemberNotFound):
-        await ctx.send("❌ Member not found. Mention a valid `@user`.")
-    elif isinstance(error, commands.BadArgument):
-        await ctx.send("❌ Invalid argument. Check the command syntax (e.g., `!timeout @user 60 spam`).")
+    await ctx.send(embed=neon_embed("🔓 Channel Unlocked", f"Normal chat resumed in {ctx.channel.mention}.", color=0x10b981, target_user=ctx.author))
+    await log_event(ctx.guild, "🔓 Channel Unlocked", f"**Channel:** {ctx.channel.mention}\n**By:** {ctx.author.mention}", 0x10b981, target_user=ctx.author)
 
 # ==========================================================
-#   7. STARTUP
+#   7. SMART COMMAND AUTO-SUGGEST (!ab -> !about, etc.)
+# ==========================================================
+@bot.event
+async def on_command_error(ctx, error):
+    if isinstance(error, commands.CommandNotFound):
+        raw_invoked = (ctx.invoked_with or "").lower().strip()
+        if not raw_invoked:
+            return
+
+        all_names = list(COMMAND_USAGE.keys())
+        # Match by prefix first (e.g., !ab -> !about), then fuzzy match
+        prefix_matches = [name for name in all_names if name.startswith(raw_invoked)]
+        fuzzy_matches = difflib.get_close_matches(raw_invoked, all_names, n=5, cutoff=0.35)
+        suggestions = []
+        for m in prefix_matches + fuzzy_matches:
+            if m not in suggestions:
+                suggestions.append(m)
+
+        if suggestions:
+            lines = [f"• `{COMMAND_USAGE[name][0]}` — {COMMAND_USAGE[name][1]}" for name in suggestions[:6]]
+            embed = neon_embed(
+                f"🔎 Similar Commands for `!{raw_invoked}`",
+                "\n".join(lines) + "\n\n*Type `!help` to view the full command guide.*",
+                color=0x00f5ff,
+                target_user=ctx.author
+            )
+            await ctx.send(embed=embed, delete_after=15)
+        else:
+            embed = neon_embed(
+                "❓ Unknown Command",
+                f"`!{raw_invoked}` was not found. Type **`!help`** to see all available commands and usage.",
+                color=0xf59e0b,
+                target_user=ctx.author
+            )
+            await ctx.send(embed=embed, delete_after=10)
+    elif isinstance(error, commands.CheckFailure):
+        return
+    elif isinstance(error, commands.MissingPermissions):
+        await ctx.send(embed=neon_embed("❌ Permission Denied", "Only staff members can run this command.", color=0xef4444, target_user=ctx.author))
+    elif isinstance(error, commands.MemberNotFound):
+        await ctx.send(embed=neon_embed("❌ Member Not Found", "Please mention a valid `@user`.", color=0xf59e0b, target_user=ctx.author))
+    elif isinstance(error, commands.BadArgument):
+        await ctx.send(embed=neon_embed("❌ Invalid Argument", "Check the command format using `!help`.", color=0xf59e0b, target_user=ctx.author))
+
+# ==========================================================
+#   8. STARTUP
 # ==========================================================
 if __name__ == "__main__":
     print("🌐 Starting Neon Keep-Alive Web Server...")
