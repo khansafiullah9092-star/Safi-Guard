@@ -1,4 +1,3 @@
-import asyncio
 import datetime
 import difflib
 import json
@@ -12,7 +11,6 @@ from threading import Thread
 import discord
 from discord.ext import commands, tasks
 from flask import Flask
-import requests
 
 # ==========================================================
 #   1. ANIMATED NEON 24/7 KEEP-ALIVE WEB DASHBOARD
@@ -26,7 +24,7 @@ DASHBOARD_HTML = """
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Safi Guard • Neon AI Core</title>
+    <title>Safi Guard • Neon Core</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; }
         body {
@@ -158,12 +156,12 @@ DASHBOARD_HTML = """
         <div class="laser-sweep"></div>
         <div class="neon-emblem"><span>🛡️</span></div>
         <div class="neon-title">SAFI GUARD</div>
-        <p class="subtext">AI Gaming Trivia • Neon Role Shop • Daily +50 Coins • Smart Guard</p>
+        <p class="subtext">24H Lucky Spin • Neon Role Shop • AFK Status • Daily +50 Coins</p>
         <div class="online-tag"><span class="neon-dot"></span> NEON CORE ONLINE</div>
         <div class="stats-row">
             <div class="stat-box"><div class="stat-k">Per Msg</div><div class="stat-v" style="color:#fbbf24;">+20 Coins</div></div>
             <div class="stat-box"><div class="stat-k">Daily 24H</div><div class="stat-v" style="color:#34d399;">+50 Coins</div></div>
-            <div class="stat-box"><div class="stat-k">AI Trivia</div><div class="stat-v" style="color:#00f5ff;">Gaming 2H</div></div>
+            <div class="stat-box"><div class="stat-k">Lucky Spin</div><div class="stat-v" style="color:#00f5ff;">Every 24H</div></div>
             <div class="stat-box"><div class="stat-k">Uptime</div><div class="stat-v" id="uptime" style="color:#e879f9;">00:00:00</div></div>
         </div>
         <div class="footer-bar">Engineered with precision by <span class="neon-creator">Safi Guard</span> ⚡</div>
@@ -204,16 +202,13 @@ def keep_alive():
 # ==========================================================
 DATA_FILE = os.getenv("DATA_FILE", "safi_guard_data.json").strip()
 
-guild_gemini_keys: dict[int, str] = {}
 security_log_channels: dict[int, int] = {}
-lvlup_channels: dict[int, int] = {}
-question_channels: set[int] = set()
-asked_questions_history: dict[int, list[str]] = defaultdict(list)
-user_levels: dict[tuple[int, int], int] = defaultdict(lambda: 1)
+spin_channels: set[int] = set()
 wallet_balances: dict[tuple[int, int], int] = {}
 last_daily_bonus: dict[tuple[int, int], float] = {}
+last_spin_claim: dict[tuple[int, int], float] = {}
+afk_status: dict[tuple[int, int], dict] = {}
 custom_shop_roles: dict[int, list[dict]] = defaultdict(list)
-active_questions: dict[int, dict] = {}
 msg_coin_cooldown: dict[tuple[int, int], float] = {}
 nuke_tracker: dict[int, list[float]] = defaultdict(list)
 spam_tracker: dict[int, list[float]] = defaultdict(list)
@@ -221,14 +216,12 @@ spam_tracker: dict[int, list[float]] = defaultdict(list)
 
 def save_persistent_data():
     payload = {
-        "gemini_keys": {str(k): v for k, v in guild_gemini_keys.items()},
         "security_logs": {str(k): v for k, v in security_log_channels.items()},
-        "lvlup_channels": {str(k): v for k, v in lvlup_channels.items()},
-        "question_channels": list(question_channels),
-        "asked_questions": {str(k): v[-30:] for k, v in asked_questions_history.items()},
-        "levels": {f"{g}:{u}": l for (g, u), l in user_levels.items()},
+        "spin_channels": list(spin_channels),
         "wallets": {f"{g}:{u}": b for (g, u), b in wallet_balances.items()},
         "daily_bonus": {f"{g}:{u}": ts for (g, u), ts in last_daily_bonus.items()},
+        "last_spin": {f"{g}:{u}": ts for (g, u), ts in last_spin_claim.items()},
+        "afk_status": {f"{g}:{u}": info for (g, u), info in afk_status.items()},
         "custom_shop_roles": {str(k): v for k, v in custom_shop_roles.items()},
     }
     try:
@@ -244,25 +237,22 @@ def load_persistent_data():
     try:
         with open(DATA_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
-        for k, v in data.get("gemini_keys", {}).items():
-            guild_gemini_keys[int(k)] = v
         for k, v in data.get("security_logs", {}).items():
             security_log_channels[int(k)] = int(v)
-        for k, v in data.get("lvlup_channels", {}).items():
-            lvlup_channels[int(k)] = int(v)
-        for cid in data.get("question_channels", []):
-            question_channels.add(int(cid))
-        for k, v in data.get("asked_questions", {}).items():
-            asked_questions_history[int(k)] = list(v)
-        for pair, lvl in data.get("levels", {}).items():
-            g_str, u_str = pair.split(":", 1)
-            user_levels[(int(g_str), int(u_str))] = int(lvl)
+        for cid in data.get("spin_channels", []):
+            spin_channels.add(int(cid))
         for pair, bal in data.get("wallets", {}).items():
             g_str, u_str = pair.split(":", 1)
             wallet_balances[(int(g_str), int(u_str))] = int(bal)
         for pair, ts in data.get("daily_bonus", {}).items():
             g_str, u_str = pair.split(":", 1)
             last_daily_bonus[(int(g_str), int(u_str))] = float(ts)
+        for pair, ts in data.get("last_spin", {}).items():
+            g_str, u_str = pair.split(":", 1)
+            last_spin_claim[(int(g_str), int(u_str))] = float(ts)
+        for pair, info in data.get("afk_status", {}).items():
+            g_str, u_str = pair.split(":", 1)
+            afk_status[(int(g_str), int(u_str))] = dict(info)
         for k, v in data.get("custom_shop_roles", {}).items():
             custom_shop_roles[int(k)] = list(v)
     except Exception as exc:
@@ -270,166 +260,7 @@ def load_persistent_data():
 
 
 # ==========================================================
-#   3. GEMINI API CLIENT (NON-BLOCKING THREAD SAFE)
-# ==========================================================
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
-RETIRED_MODELS = {"gemini-2.0-flash", "gemini-2.5-flash-lite"}
-
-
-def get_guild_api_key(guild_id: int | None) -> str:
-    if guild_id and guild_id in guild_gemini_keys and guild_gemini_keys[guild_id]:
-        return guild_gemini_keys[guild_id]
-    return os.getenv("GEMINI_API_KEY", "").strip()
-
-
-def _call_gemini_sync(
-    prompt: str,
-    system_instruction: str = "",
-    json_mode: bool = False,
-    guild_id: int | None = None,
-    return_error: bool = False,
-    temperature: float = 0.75,
-):
-    api_key = get_guild_api_key(guild_id)
-    if not api_key:
-        return (None, "Gemini API key not set. Run `!api <KEY>`.") if return_error else None
-
-    models_to_try = []
-    for m in [GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.8-flash"]:
-        clean_m = m.strip().removeprefix("models/")
-        if clean_m and clean_m not in RETIRED_MODELS and clean_m not in models_to_try:
-            models_to_try.append(clean_m)
-
-    payload = {
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": min(temperature, 0.3) if json_mode else temperature,
-            "maxOutputTokens": 350 if json_mode else 700,
-        },
-    }
-    if system_instruction:
-        payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
-    if json_mode:
-        payload["generationConfig"]["responseMimeType"] = "application/json"
-
-    headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
-    last_err = "Unknown Gemini error"
-
-    for model_name in models_to_try:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-        try:
-            resp = requests.post(url, headers=headers, json=payload, timeout=15)
-            if resp.status_code == 200:
-                candidates = resp.json().get("candidates", [])
-                if candidates:
-                    parts = candidates[0].get("content", {}).get("parts", [])
-                    text = "".join(p.get("text", "") for p in parts if "text" in p).strip()
-                    if text:
-                        return (text, None) if return_error else text
-            else:
-                try:
-                    err_msg = resp.json().get("error", {}).get("message", resp.text[:180])
-                except Exception:
-                    err_msg = resp.text[:180]
-                last_err = f"HTTP {resp.status_code} ({model_name}): {err_msg}"
-                print(f"⚠️ Gemini {last_err}")
-                if resp.status_code not in (404, 400):
-                    break
-        except Exception as exc:
-            last_err = f"Network error ({model_name}): {exc}"
-
-    return (None, last_err) if return_error else None
-
-
-async def call_gemini_async(*args, **kwargs):
-    return await asyncio.to_thread(_call_gemini_sync, *args, **kwargs)
-
-
-async def gemini_generate_gaming_question(guild_id: int, recent_questions: list[str]):
-    topic = random.choice(["Minecraft", "Vectaria.io", "Famous Gaming YouTubers & Streamers"])
-    avoid_block = "\n".join(f"- {q}" for q in recent_questions[-15:]) if recent_questions else "None yet."
-
-    prompt = (
-        f"Create ONE fresh, interesting, challenging trivia question about: {topic}.\n"
-        f"Do NOT repeat or paraphrase any of these previously asked questions:\n{avoid_block}\n\n"
-        "Return strictly JSON with keys:\n"
-        "- 'category': short label (e.g., 'Minecraft', 'Vectaria.io', 'Game Streamers')\n"
-        "- 'question': the question text\n"
-        "- 'answer': concise factual answer (1 to 3 words ideal)"
-    )
-    raw = await call_gemini_async(
-        prompt,
-        system_instruction="You are an expert gaming trivia host specializing in Minecraft, Vectaria.io, and gaming streamers.",
-        json_mode=True,
-        guild_id=guild_id,
-        temperature=0.85,
-    )
-    if raw:
-        try:
-            cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.IGNORECASE)
-            parsed = json.loads(cleaned)
-            q = str(parsed.get("question", "")).strip()
-            a = str(parsed.get("answer", "")).strip()
-            c = str(parsed.get("category", topic)).strip()
-            if q and a:
-                return q, a, c
-        except Exception:
-            pass
-    return None, None, None
-
-
-def _normalize_text(text: str) -> str:
-    return re.sub(r"[^a-z0-9\s]", "", text.lower()).strip()
-
-
-def local_answer_match(expected: str, guess: str) -> bool:
-    exp_n = _normalize_text(expected)
-    gus_n = _normalize_text(guess)
-    if not exp_n or not gus_n:
-        return False
-    if exp_n == gus_n:
-        return True
-    if len(exp_n) >= 3 and re.search(rf"\b{re.escape(exp_n)}\b", gus_n):
-        return True
-    if difflib.SequenceMatcher(None, exp_n, gus_n).ratio() >= 0.86:
-        return True
-    return False
-
-
-async def gemini_judge_answer(question: str, expected_answer: str, user_guess: str, guild_id: int) -> tuple[bool, str]:
-    # Fast exact/fuzzy match first so obvious right answers always work immediately
-    if local_answer_match(expected_answer, user_guess):
-        return True, f"Exact match with **{expected_answer}**!"
-
-    prompt = (
-        f"Trivia Question: {question}\n"
-        f"Reference Correct Answer: {expected_answer}\n"
-        f"Player's Guess: {user_guess}\n\n"
-        "Strictly judge whether the player's guess is factually CORRECT.\n"
-        "Minor spelling typos are okay only if the intent clearly matches.\n"
-        "Return strictly JSON with keys 'correct' (boolean true or false) and 'reason' (short 1-line explanation)."
-    )
-    raw = await call_gemini_async(
-        prompt,
-        system_instruction="You are a strict, fair gaming trivia judge.",
-        json_mode=True,
-        guild_id=guild_id,
-        temperature=0.1,
-    )
-    if raw:
-        try:
-            cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.IGNORECASE)
-            parsed = json.loads(cleaned)
-            is_ok = bool(parsed.get("correct", False))
-            reason = str(parsed.get("reason", "")).strip()[:160]
-            return is_ok, reason
-        except Exception as exc:
-            return False, f"Could not parse AI verdict ({exc})."
-    return False, "AI judge unavailable right now."
-
-
-# ==========================================================
-#   4. BOT CONFIG, WALLET SYSTEM & VECTARIA ROLE SHOP
+#   3. BOT CONFIG, WALLET SYSTEM & VECTARIA ROLE SHOP
 # ==========================================================
 intents = discord.Intents.default()
 intents.members = True
@@ -444,7 +275,7 @@ SPAM_LIMIT = 5
 SPAM_WINDOW = 6
 SPAM_TIMEOUT_SECONDS = 3600
 EVERYONE_TIMEOUT_SECONDS = 3600
-QUESTION_INTERVAL_SECONDS = 7200  # 2 Hours
+SPIN_INTERVAL_SECONDS = 86400  # 24 Hours
 
 COINS_PER_MESSAGE = 20
 DAILY_BONUS_COINS = 50
@@ -452,6 +283,8 @@ DAILY_BONUS_SECONDS = 86400  # 24 Hours
 OWNER_START_COINS = 8_000_000_000  # 8 Billion Coins
 CUSTOM_ROLE_PRICE = 18_000
 DEFAULT_ADDED_ROLE_PRICE = 1000
+
+SPIN_REWARDS = [50, 75, 100, 125, 150, 200, 250, 300, 500, 750, 1000]
 
 env_log_id = os.getenv("LOG_CHANNEL_ID", "0").strip()
 DEFAULT_LOG_CHANNEL_ID = int(env_log_id) if env_log_id.isdigit() else 0
@@ -467,16 +300,18 @@ BASE_ROLE_SHOP_ITEMS = [
 ]
 
 COMMAND_USAGE = {
-    "about": ("!about", "Show bot uptime, latency, AI model, and status.", "Public"),
+    "about": ("!about", "Show bot uptime, latency, and status.", "Public"),
     "help": ("!help", "Display the full command manual.", "Public"),
-    "ai": ("!ai <question>", "Ask Gemini AI anything.", "Public"),
+    "afk": ("!afk <time> <reason>", "Set AFK status with time & reason (auto-clears on message).", "Public"),
     "ttt": ("!ttt [@user]", "Play Neon Tic-Tac-Toe vs AI or a friend.", "Public"),
-    "profile": ("!profile [@user]", "View avatar, coins, and level.", "Public"),
+    "profile": ("!profile [@user]", "View avatar, coins, and AFK status.", "Public"),
     "wallet": ("!wallet [@user]", "Check wallet coin balance.", "Public"),
-    "leaderboard": ("!leaderboard", "Show top coin wallets & levels.", "Public"),
+    "leaderboard": ("!leaderboard", "Show top coin wallets.", "Public"),
     "send": ("!send @user <amount>", "Transfer coins from Owner's balance to a player.", "Owner"),
-    "add_role": ("!add_role <Role name> <color code>", "Create & add a role to the shop & server.", "Owner"),
+    "add_role": ("!add_role <Role name> <#hex> [price]", "Create & add a role to the shop & server.", "Owner"),
     "shop_active": ("!shop_active", "Activate the Neon Vectaria Role Shop in this channel.", "Owner"),
+    "spin_active": ("!spin_active", "Activate the 24-hour Lucky Spin in this channel.", "Owner"),
+    "security": ("!security", "Set exclusive Security Logs channel.", "Owner"),
     "clear": ("!clear <amount>", "Bulk-delete 1–100 messages.", "Staff"),
     "ban": ("!ban @user [reason]", "Ban a member from the server.", "Staff"),
     "unban": ("!unban <id_or_name> [reason]", "Unban a user by ID or username.", "Staff"),
@@ -485,15 +320,11 @@ COMMAND_USAGE = {
     "timeout": ("!timeout @user [minutes] [reason]", "Timeout a member (default 60 min).", "Staff"),
     "lockdown": ("!lockdown", "Lock current channel for @everyone.", "Staff"),
     "unlock": ("!unlock", "Unlock current channel for @everyone.", "Staff"),
-    "api": ("!api <API_KEY>", "Connect the Gemini API key.", "Owner"),
-    "security": ("!security", "Set exclusive Security Logs channel.", "Owner"),
-    "lvlup": ("!lvlup", "Set channel for level-up alerts.", "Owner"),
-    "question_bot": ("!question_bot", "Start 2-hour AI Gaming Trivia in this channel.", "Owner"),
 }
 
 PRESENCES = [
     discord.Activity(type=discord.ActivityType.watching, name="⚡ Safi Guard • !shop_active | !help"),
-    discord.Activity(type=discord.ActivityType.playing, name="🎮 Minecraft • Vectaria.io Trivia"),
+    discord.Activity(type=discord.ActivityType.playing, name="🎰 24H Lucky Spin • !spin_active"),
     discord.Activity(type=discord.ActivityType.listening, name="🎁 Daily +50 • +20/Msg Coins"),
 ]
 
@@ -557,6 +388,17 @@ def format_coins(n: int) -> str:
     return f"{n:,}"
 
 
+def format_remaining(seconds: float) -> str:
+    s = max(0, int(seconds))
+    h, rem = divmod(s, 3600)
+    m, sec = divmod(rem, 60)
+    if h > 0:
+        return f"{h}h {m}m"
+    if m > 0:
+        return f"{m}m {sec}s"
+    return f"{sec}s"
+
+
 def neon_embed(title: str, description: str = "", color: int = 0x00F5FF, target_user=None) -> discord.Embed:
     embed = discord.Embed(
         title=title,
@@ -567,7 +409,7 @@ def neon_embed(title: str, description: str = "", color: int = 0x00F5FF, target_
     if target_user is not None:
         embed.set_thumbnail(url=target_user.display_avatar.url)
         embed.set_author(name=f"{target_user.display_name}", icon_url=target_user.display_avatar.url)
-    embed.set_footer(text="⚡ SAFI GUARD NEON CORE • AI Trivia • Shop • Daily Rewards")
+    embed.set_footer(text="⚡ SAFI GUARD NEON CORE • Lucky Spin • Shop • AFK")
     return embed
 
 
@@ -587,74 +429,68 @@ async def send_security_log(guild: discord.Guild, title: str, desc: str, color: 
             pass
 
 
-async def send_levelup_notification(guild: discord.Guild, member: discord.Member, new_level: int, fallback_channel=None):
-    target_ch = (
-        guild.get_channel(lvlup_channels[guild.id])
-        if (guild and guild.id in lvlup_channels)
-        else fallback_channel
-    )
-    if target_ch:
-        embed = neon_embed(
-            "⚡ LEVEL UP UNLOCKED!",
-            f"╭───────────────────────╮\n"
-            f"🎉 {member.mention} crushed the AI Trivia!\n"
-            f"╰───────────────────────╯",
-            color=0x34D399,
-            target_user=member,
+# ==========================================================
+#   4. 24-HOUR LUCKY SPIN UI
+# ==========================================================
+class DailySpinButton(discord.ui.Button):
+    def __init__(self):
+        super().__init__(
+            label="🎰 SPIN NOW (Claim Coins)",
+            style=discord.ButtonStyle.success,
+            custom_id="safi_daily_spin_btn",
         )
-        embed.add_field(name="👤 Player", value=member.mention, inline=True)
-        embed.add_field(name="🌟 New Level", value=f"**`Level {new_level}`**", inline=True)
-        embed.add_field(name="🪙 Bonus Coins", value="**`+150 Coins`**", inline=True)
-        try:
-            await target_ch.send(embed=embed)
-        except discord.Forbidden:
-            pass
 
+    async def callback(self, interaction: discord.Interaction):
+        guild = interaction.guild
+        user = interaction.user
+        key = (guild.id, user.id)
+        now = time.time()
 
-async def post_hard_question(channel: discord.TextChannel):
-    guild_id = channel.guild.id if channel.guild else None
-    if not get_guild_api_key(guild_id):
-        await channel.send(
-            embed=neon_embed(
-                "⚠️ Gemini API Required for Trivia",
-                "Server owner must run **`!api <KEY>`** so AI can generate unique Minecraft, Vectaria.io & Game Streamer questions.",
-                color=0xF59E0B,
+        last_ts = last_spin_claim.get(key, 0.0)
+        remaining = SPIN_INTERVAL_SECONDS - (now - last_ts)
+
+        if remaining > 0:
+            await interaction.response.send_message(
+                f"⏳ You already spun today! Come back in **`{format_remaining(remaining)}`** to spin again.",
+                ephemeral=True,
             )
+            return
+
+        reward = random.choice(SPIN_REWARDS)
+        last_spin_claim[key] = now
+        add_coins(guild, user.id, reward, persist=True)
+
+        spin_embed = neon_embed(
+            "🎰 LUCKY SPIN WINNER!",
+            f"╭───────────────────────────╮\n"
+            f"🎉 {user.mention} spun the wheel and won\n"
+            f"🪙 **`+{format_coins(reward)} COINS`**!\n"
+            f"╰───────────────────────────╯\n"
+            f"**New Balance:** **`{format_coins(get_balance(guild, user.id))}` Coins**\n"
+            f"*Next spin available in `24 hours`.*",
+            color=0xFBBF24,
+            target_user=user,
         )
-        return
+        await interaction.response.send_message(embed=spin_embed)
 
-    recent = asked_questions_history[guild_id]
-    q_text, ans_text, category = await gemini_generate_gaming_question(guild_id, recent)
-    if not q_text or not ans_text:
-        await channel.send("⚠️ AI could not generate a trivia question right now. Try `!question_bot` again.")
-        return
 
-    asked_questions_history[guild_id].append(q_text)
-    if len(asked_questions_history[guild_id]) > 40:
-        asked_questions_history[guild_id].pop(0)
-    save_persistent_data()
+class DailySpinView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+        self.add_item(DailySpinButton())
 
+
+async def post_daily_spin_panel(channel: discord.TextChannel):
     embed = neon_embed(
-        f"🎮 AI GAMING TRIVIA • {category.upper()}",
-        f"┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n"
-        f"**{q_text}**\n"
-        f"┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛\n\n"
-        f"💬 *Type your answer directly in chat!*\n"
-        f"🏆 **Reward:** `Level +1` & **`+150 Coins`**",
-        color=0xD946EF,
+        "🎰 24-HOUR NEON LUCKY SPIN",
+        "┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n"
+        "Click **SPIN NOW** below to win free coins!\n"
+        "💰 **Prizes:** `50` • `75` • `100` • `150` • `250` • `500` • `750` • **`1,000 Coins`**\n"
+        "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛\n\n"
+        "⏱️ Every member can spin **once every 24 hours**.",
+        color=0x00F5FF,
     )
-    embed.add_field(name="⏱️ Interval", value="`Every 2 Hours`", inline=True)
-    embed.add_field(name="🧠 Judge", value="`Exact + Gemini AI`", inline=True)
-    embed.add_field(name="📌 Status", value="`OPEN`", inline=True)
-    q_msg = await channel.send(embed=embed)
-
-    active_questions[channel.id] = {
-        "message_id": q_msg.id,
-        "question": q_text,
-        "answer": ans_text,
-        "category": category,
-        "solved": False,
-    }
+    await channel.send(embed=embed, view=DailySpinView())
 
 
 # ==========================================================
@@ -825,13 +661,13 @@ async def cycle_presence():
     await bot.change_presence(activity=activity, status=discord.Status.online)
 
 
-@tasks.loop(seconds=QUESTION_INTERVAL_SECONDS)
-async def scheduled_hard_questions():
-    for ch_id in list(question_channels):
+@tasks.loop(seconds=SPIN_INTERVAL_SECONDS)
+async def scheduled_daily_spin():
+    for ch_id in list(spin_channels):
         ch = bot.get_channel(ch_id)
         if isinstance(ch, discord.TextChannel):
             try:
-                await post_hard_question(ch)
+                await post_daily_spin_panel(ch)
             except discord.Forbidden:
                 pass
 
@@ -841,8 +677,8 @@ async def periodic_save():
     save_persistent_data()
 
 
-@scheduled_hard_questions.before_loop
-async def before_questions():
+@scheduled_daily_spin.before_loop
+async def before_spin():
     await bot.wait_until_ready()
 
 
@@ -855,14 +691,15 @@ async def before_save():
 async def on_ready():
     load_persistent_data()
     bot.add_view(RoleShopView())
+    bot.add_view(DailySpinView())
     print("==============================================")
-    print("   🛡️ SAFI GUARD NEON AI IS NOW ONLINE")
+    print("   🛡️ SAFI GUARD NEON CORE IS NOW ONLINE")
     print(f"   🤖 Bot Account : {bot.user}")
     print("==============================================")
     if not cycle_presence.is_running():
         cycle_presence.start()
-    if not scheduled_hard_questions.is_running():
-        scheduled_hard_questions.start()
+    if not scheduled_daily_spin.is_running():
+        scheduled_daily_spin.start()
     if not periodic_save.is_running():
         periodic_save.start()
 
@@ -963,7 +800,7 @@ async def timeout_member(message: discord.Message, member: discord.Member, durat
 
 
 # ==========================================================
-#   8. MESSAGE LISTENER (+20 COINS, +50 DAILY 24H, AI TRIVIA)
+#   8. MESSAGE LISTENER (AFK AUTO-CLEAR, +20 COINS, +50 DAILY)
 # ==========================================================
 @bot.event
 async def on_message(message):
@@ -979,7 +816,24 @@ async def on_message(message):
     now = time.time()
     ckey = (message.guild.id, member.id)
 
-    # 1) Daily 24-Hour Active Bonus (+50 Coins)
+    # 1) Auto-remove AFK status when the member sends a message (unless setting AFK again)
+    if ckey in afk_status and not content.lower().startswith("!afk"):
+        del afk_status[ckey]
+        save_persistent_data()
+        try:
+            await message.channel.send(
+                embed=neon_embed(
+                    "👋 Welcome Back!",
+                    f"{member.mention} is no longer **AFK**. Your AFK status tag has been removed.",
+                    color=0x34D399,
+                    target_user=member,
+                ),
+                delete_after=10,
+            )
+        except discord.Forbidden:
+            pass
+
+    # 2) Daily 24-Hour Active Bonus (+50 Coins)
     last_ts = last_daily_bonus.get(ckey, 0.0)
     if now - last_ts >= DAILY_BONUS_SECONDS:
         last_daily_bonus[ckey] = now
@@ -996,52 +850,11 @@ async def on_message(message):
         except discord.Forbidden:
             pass
 
-    # 2) Award +20 coins per active message (non-command, 2s cooldown)
+    # 3) Award +20 coins per active message (non-command, 2s cooldown)
     if not content.startswith("!"):
         if now - msg_coin_cooldown.get(ckey, 0) >= 2.0:
             add_coins(message.guild, member.id, COINS_PER_MESSAGE, persist=False)
             msg_coin_cooldown[ckey] = now
-
-    # 3) Trivia Answer Judging (Exact/Fuzzy + Gemini AI)
-    q_state = active_questions.get(message.channel.id)
-    if q_state and not q_state["solved"] and not content.startswith("!"):
-        is_correct, judge_reason = await gemini_judge_answer(
-            q_state["question"], q_state["answer"], content, message.guild.id
-        )
-        if is_correct:
-            q_state["solved"] = True
-            try:
-                q_msg = await message.channel.fetch_message(q_state["message_id"])
-                solved_embed = neon_embed(
-                    f"✅ SOLVED • {q_state['category'].upper()}",
-                    f"**Question:** {q_state['question']}\n"
-                    f"**Answer:** `{q_state['answer']}`\n"
-                    f"**Winner:** {member.mention}",
-                    color=0x34D399,
-                    target_user=member,
-                )
-                await q_msg.edit(embed=solved_embed)
-            except Exception:
-                pass
-
-            user_levels[(message.guild.id, member.id)] += 1
-            add_coins(message.guild, member.id, 150, persist=True)
-            new_lvl = user_levels[(message.guild.id, member.id)]
-            win_embed = neon_embed(
-                "🏆 CORRECT ANSWER!",
-                f"{member.mention} nailed the **{q_state['category']}** question!\n"
-                f"**Judge Note:** {judge_reason}\n"
-                f"**Rewards:** `Level {new_lvl}` & **`+150 Coins`** ⚡",
-                color=0x34D399,
-                target_user=member,
-            )
-            await message.reply(embed=win_embed)
-            await send_levelup_notification(message.guild, member, new_lvl, fallback_channel=message.channel)
-        else:
-            try:
-                await message.add_reaction("❌")
-            except Exception:
-                pass
 
     # 4) Moderation Rules
     if not is_owner_or_staff(member, message.guild):
@@ -1073,7 +886,7 @@ async def on_message(message):
 
 
 # ==========================================================
-#   9. COMMANDS (SHOP, ADD_ROLE, WALLET, AI, GAMES, MOD)
+#   9. COMMANDS (SPIN, AFK, SHOP, ADD_ROLE, WALLET, MOD)
 # ==========================================================
 def is_server_owner():
     async def predicate(ctx):
@@ -1085,6 +898,58 @@ def is_server_owner():
         return False
 
     return commands.check(predicate)
+
+
+@bot.command(name="spin_active")
+@is_server_owner()
+async def spin_active(ctx):
+    spin_channels.add(ctx.channel.id)
+    save_persistent_data()
+    await ctx.send(
+        embed=neon_embed(
+            "🎰 Lucky Spin Activated!",
+            f"A free 24-hour **Lucky Spin** will now run in {ctx.channel.mention} every 24 hours!",
+            color=0x00F5FF,
+            target_user=ctx.author,
+        )
+    )
+    await post_daily_spin_panel(ctx.channel)
+
+
+@bot.command(name="afk")
+async def set_afk(ctx, *, args: str = None):
+    if not args:
+        await ctx.send("❌ Usage: **`!afk <time> <reason>`**\nExample: `!afk 30m Going to eat` or `!afk 2h Studying`")
+        return
+
+    parts = args.strip().split(None, 1)
+    first = parts[0]
+    if re.fullmatch(r"\d+(s|m|h|d|sec|min|hr|hrs|hour|hours|day|days)", first, flags=re.IGNORECASE):
+        afk_time = first
+        reason = parts[1].strip() if len(parts) > 1 else "No reason provided"
+    else:
+        afk_time = "Until back"
+        reason = args.strip()
+
+    afk_status[(ctx.guild.id, ctx.author.id)] = {
+        "reason": reason[:120],
+        "time": afk_time,
+        "since": int(time.time()),
+    }
+    save_persistent_data()
+
+    embed = neon_embed(
+        "💤 Member is Now AFK",
+        f"╭───────────────────────────╮\n"
+        f"{ctx.author.mention} is now **AFK**!\n"
+        f"╰───────────────────────────╯\n"
+        f"📝 **Reason:** {reason[:120]}\n"
+        f"⏱️ **Duration:** `{afk_time}`\n\n"
+        f"*Status will appear on **`!profile`** and auto-remove on your next message.*",
+        color=0xF59E0B,
+        target_user=ctx.author,
+    )
+    await ctx.send(embed=embed)
 
 
 @bot.command(name="add_role")
@@ -1099,11 +964,9 @@ async def add_role(ctx, *, raw_args: str = None):
     price = DEFAULT_ADDED_ROLE_PRICE
     color_hex = "#00f5ff"
 
-    # Parse optional trailing price
     if len(tokens) >= 2 and tokens[-1].isdigit():
         price = max(1, int(tokens.pop()))
 
-    # Parse trailing hex color code
     if tokens and re.fullmatch(r"#?[0-9a-fA-F]{6}", tokens[-1]):
         color_hex = tokens.pop()
     else:
@@ -1167,7 +1030,7 @@ async def shop_active(ctx):
         "┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n"
         "🪙 **`+20 Coins`** per chat message\n"
         "🎁 **`+50 Coins`** daily every 24 hours\n"
-        "🏆 **`+150 Coins`** per Trivia Win\n"
+        "🎰 **`!spin_active`** 24H Lucky Spin\n"
         "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛\n\n"
         + "\n".join(lines),
         color=0xD946EF,
@@ -1210,8 +1073,7 @@ async def leaderboard(ctx):
         badge = medals[idx - 1] if idx <= 3 else f"**{idx}.**"
         m = ctx.guild.get_member(uid)
         name = m.mention if m else f"`User {uid}`"
-        lvl = user_levels[(ctx.guild.id, uid)]
-        lines.append(f"{badge} {name} — **`{format_coins(bal)}`** Coins *(Lvl {lvl})*")
+        lines.append(f"{badge} {name} — **`{format_coins(bal)}`** Coins")
     await ctx.send(embed=neon_embed("🏆 Top Active Players", "\n".join(lines), 0xFBBF24, ctx.author))
 
 
@@ -1243,58 +1105,24 @@ async def send(ctx, member: discord.Member, amount: int):
 @bot.command()
 async def profile(ctx, member: discord.Member = None):
     target = member or ctx.author
-    lvl = user_levels[(ctx.guild.id, target.id)]
     bal = get_balance(ctx.guild, target.id)
+    afk_info = afk_status.get((ctx.guild.id, target.id))
+
     embed = neon_embed("🪪 Neon Player Profile", color=0xD946EF, target_user=target)
     embed.add_field(name="👤 Member", value=target.mention, inline=True)
     embed.add_field(name="🪙 Coins", value=f"**`{format_coins(bal)}`**", inline=True)
-    embed.add_field(name="🌟 Level", value=f"**`Level {lvl}`**", inline=True)
     embed.add_field(name="🆔 User ID", value=f"`{target.id}`", inline=True)
     embed.add_field(name="🎁 Daily Bonus", value=f"`+{DAILY_BONUS_COINS} / 24h`", inline=True)
-    await ctx.send(embed=embed)
 
-
-@bot.command(name="api")
-@is_server_owner()
-async def set_api(ctx, *, raw_key: str = None):
-    cleaned_key = (raw_key or "").strip().strip("()")
-    try:
-        await ctx.message.delete()
-    except Exception:
-        pass
-    if not cleaned_key:
-        await ctx.send("❌ Usage: `!api YOUR_GEMINI_API_KEY`", delete_after=8)
-        return
-    guild_gemini_keys[ctx.guild.id] = cleaned_key
-    save_persistent_data()
-    await ctx.send(
-        embed=neon_embed("🔑 Gemini API Connected", f"AI Trivia, AI Judge, and `!ai` are now live (`{GEMINI_MODEL}`).", 0x34D399, ctx.author),
-        delete_after=10,
-    )
-    await send_security_log(ctx.guild, "🔑 Gemini API Configured", f"**Owner:** {ctx.author.mention}\n**Model:** `{GEMINI_MODEL}`", 0x34D399, ctx.author)
-
-
-@bot.command(name="ai")
-async def ai_ask(ctx, *, question: str = None):
-    if not question:
-        await ctx.send("❌ Usage: `!ai <your question>`")
-        return
-    if not get_guild_api_key(ctx.guild.id if ctx.guild else None):
-        await ctx.send("⚠️ Server owner must run `!api <KEY>` first.")
-        return
-    async with ctx.typing():
-        answer, err = await call_gemini_async(
-            question,
-            system_instruction="You are Safi Guard AI. Answer clearly and concisely.",
-            guild_id=ctx.guild.id,
-            return_error=True,
+    if afk_info:
+        embed.add_field(
+            name="💤 AFK Status",
+            value=f"**Reason:** {afk_info['reason']}\n**Duration:** `{afk_info['time']}`",
+            inline=False,
         )
-    if not answer:
-        await ctx.send(f"⚠️ AI Error: `{err}`")
-        return
-    embed = neon_embed("⚡ Safi Guard • Gemini AI", color=0x00F5FF, target_user=ctx.author)
-    embed.add_field(name="❓ Question", value=question[:500], inline=False)
-    embed.add_field(name="💡 Answer", value=answer[:1900], inline=False)
+    else:
+        embed.add_field(name="🟢 Status", value="`Active`", inline=True)
+
     await ctx.send(embed=embed)
 
 
@@ -1304,25 +1132,6 @@ async def security(ctx):
     security_log_channels[ctx.guild.id] = ctx.channel.id
     save_persistent_data()
     await ctx.send(embed=neon_embed("🛡️ Security Logs Channel Set", f"All audit logs will be sent exclusively to {ctx.channel.mention}.", 0x00F5FF, ctx.author))
-
-
-@bot.command()
-@is_server_owner()
-async def lvlup(ctx):
-    lvlup_channels[ctx.guild.id] = ctx.channel.id
-    save_persistent_data()
-    await ctx.send(embed=neon_embed("🌟 Level-Up Channel Set", f"Trivia level-up alerts will post in {ctx.channel.mention}.", 0x34D399, ctx.author))
-
-
-@bot.command()
-@is_server_owner()
-async def question_bot(ctx):
-    question_channels.add(ctx.channel.id)
-    save_persistent_data()
-    await ctx.send(
-        embed=neon_embed("🎮 AI Gaming Trivia Activated", f"Unique Minecraft, Vectaria.io & Streamer questions drop in {ctx.channel.mention} every 2 hours!", 0xD946EF, ctx.author)
-    )
-    await post_hard_question(ctx.channel)
 
 
 WIN_COMBOS = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
@@ -1426,10 +1235,10 @@ async def about(ctx):
     up = int(time.time() - START_TIME)
     h, r = divmod(up, 3600)
     m, s = divmod(r, 60)
-    embed = neon_embed("⚡ Safi Guard • Neon AI Economy & Security", "Online & protecting the server", 0x00F5FF, ctx.author)
+    embed = neon_embed("⚡ Safi Guard • Neon Economy & Security", "Online & protecting the server", 0x00F5FF, ctx.author)
     embed.add_field(name="⏱️ Uptime", value=f"`{h}h {m}m {s}s`", inline=True)
     embed.add_field(name="🏓 Ping", value=f"`{round(bot.latency * 1000)}ms`", inline=True)
-    embed.add_field(name="🧠 AI", value=f"`{GEMINI_MODEL}`", inline=True)
+    embed.add_field(name="🎰 Features", value="`Spin • Shop • AFK`", inline=True)
     await ctx.send(embed=embed)
 
 
